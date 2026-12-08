@@ -3424,7 +3424,7 @@ meta = [
     "engine" : "docker",
     "output" : "target/nextflow/metrics/balanced_accuracy",
     "viash_version" : "0.9.7",
-    "git_commit" : "7b63a15ba52117becc8f8eca1b6e8e555c36c62b",
+    "git_commit" : "4748fc535f0bca9c76856242d40eb7bc4b15bbd1",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_foundation_models"
   },
   "package_config" : {
@@ -3441,7 +3441,7 @@ meta = [
           "dest" : "resources_test/common/cxg_mouse_pancreas_atlas/dataset.anndata.zarr"
         },
         {
-          "path" : "lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0000",
+          "path" : "lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0001",
           "dest" : "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas",
           "strip_prefix" : "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/"
         },
