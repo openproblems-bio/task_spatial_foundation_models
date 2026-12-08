@@ -35,12 +35,10 @@ info:
     # a common dataset, created in https://github.com/openproblems-bio/datasets
     - path: lamin://openproblems-bio/openproblems-staging/artifact/NcNUHGCs1hm3sYJ70005
       dest: resources_test/common/cxg_mouse_pancreas_atlas/dataset.anndata.zarr
-    # TODO: created by scripts/create_test_resources/cxg_mouse_pancreas_atlas.py --upload.
-    # Uncomment and fill in the uid of the collection it prints, so that
-    # `scripts/sync_resources.sh` and CI can download the task's test resources.
-    # - path: lamin://openproblems-bio/openproblems-staging/collection/<uid>
-    #   dest: resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas
-    #   strip_prefix: resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/
+    # created by scripts/create_test_resources/cxg_mouse_pancreas_atlas.py --upload
+    - path: lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0000
+      dest: resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas
+      strip_prefix: resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/
 
 # TODO: add the authors of the task.
 authors:
