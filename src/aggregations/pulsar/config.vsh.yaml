@@ -1,0 +1,62 @@
+__merge__: ../../api/base_aggregation.yaml
+
+name: pulsar
+label: PULSAR
+summary: "Each sample is represented by PULSAR, a transformer pretrained to embed donors from their UCE cell embeddings."
+description: |
+  PULSAR is a transformer over sets of cells that turns the UCE embeddings of
+  a donor's cells into one donor embedding, pretrained with self-supervision on
+  36.2 million cells from 6,807 donors and continually pretrained on PBMC
+  data (PULSAR-pbmc). For each sample, 1024 cells are drawn (with replacement
+  only if the sample has fewer) and the encoder's CLS token is the sample
+  embedding. It only applies to the UCE method, and is meant for blood
+  (PBMC) samples.
+references:
+  doi:
+    - 10.1101/2025.11.24.685470
+links:
+  documentation: https://github.com/snap-stanford/PULSAR#readme
+  repository: https://github.com/snap-stanford/PULSAR
+
+arguments:
+  - name: --n_cells
+    type: integer
+    default: 1024
+    description: Number of cells drawn per sample, as in pretraining.
+  - name: --seed
+    type: integer
+    default: 0
+    description: Seed for drawing the cells of each sample.
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/utils/exit_codes.py
+
+test_resources:
+  - type: python_script
+    path: test.py
+  - path: /resources_test/task_spatial_foundation_models/combat
+    dest: resources_test/task_spatial_foundation_models/combat
+
+engines:
+  - type: docker
+    image: openproblems/base_pytorch_nvidia:1
+    setup:
+      # pulsar requires Python >= 3.13
+      - type: docker
+        env:
+          - VIRTUAL_ENV=/opt/venv
+          - PATH=/opt/venv/bin:$PATH
+          - UV_PYTHON_INSTALL_DIR=/opt/uv-python
+        run: |
+          pip install --no-cache-dir uv && \
+            uv venv --python 3.13 /opt/venv && \
+            uv pip install --no-cache torch==2.8.0 transformers==4.57.6 anndata \
+              "pulsar @ git+https://github.com/snap-stanford/PULSAR@7a806fe96221b9d0874661530e94e714879b6b43"
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [lowtime, midmem, lowcpu, gpu]

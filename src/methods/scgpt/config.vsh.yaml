@@ -65,7 +65,8 @@ engines:
         run: >-
           git clone https://github.com/bowang-lab/scGPT /opt/scGPT &&
           pip install gdown &&
-          cd /opt/scGPT && pip install -e .
+          cd /opt/scGPT && git checkout cebd6fae655b9c585a4807daa3ac31bb764f06b4 &&
+          pip install -e .
       - type: python
         pypi:
           - anndata<0.12

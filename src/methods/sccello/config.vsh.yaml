@@ -1,0 +1,55 @@
+__merge__: ../../api/comp_fm_method.yaml
+
+name: sccello
+label: scCello
+summary: Cell embeddings from scCello, a Geneformer-style transformer pretrained with cell ontology guidance.
+description: |
+  scCello is pretrained on 22 million cells with masked gene prediction plus
+  cell-type coherence and ontology alignment objectives, so that cells of
+  related types in the Cell Ontology lie close together. Cells are tokenised as
+  in Geneformer (genes ranked by expression relative to their median) and the
+  last-layer CLS token is used as the cell embedding, as in scCello's
+  zero-shot evaluations. The encoder is loaded into a standard BERT model,
+  which is equivalent and avoids scCello's ontology set-up at load time.
+references:
+  doi:
+    - 10.48550/arXiv.2408.12373
+links:
+  documentation: https://github.com/DeepGraphLearning/scCello#readme
+  repository: https://github.com/DeepGraphLearning/scCello
+
+info:
+  preferred_normalization: counts
+
+arguments:
+  - name: --batch_size
+    type: integer
+    default: 32
+    description: Cells per forward pass.
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/utils/embedder_io.py
+  - path: /src/utils/exit_codes.py
+
+engines:
+  - type: docker
+    image: openproblems/base_pytorch_nvidia:1
+    setup:
+      - type: docker
+        env:
+          - VIRTUAL_ENV=/opt/venv
+          - PATH=/opt/venv/bin:$PATH
+          - UV_PYTHON_INSTALL_DIR=/opt/uv-python
+        run: |
+          pip install --no-cache-dir uv && \
+            uv venv --python 3.12 /opt/venv && \
+            uv pip install --no-cache torch==2.8.0 transformers==4.57.6 anndata scikit-learn \
+              "openproblems @ git+https://github.com/openproblems-bio/core#subdirectory=packages/python/openproblems"
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [midtime, midmem, midcpu, gpu]

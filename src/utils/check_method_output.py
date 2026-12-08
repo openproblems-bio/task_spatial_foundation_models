@@ -5,15 +5,22 @@ the k-NN cell-type purity of the embedding must clearly beat the purity after
 shuffling the rows. A row-order bug (as in task_batch_integration#130) gives
 chance-level purity and fails here.
 
-Unlike run_and_check_output, exit code 99 (non-applicable, e.g. a human-only
-model on the mouse test dataset) counts as a skip, not a failure.
+The test runs on the COMBAT test dataset (human blood, 16 samples with a real
+sample-level label), falling back to the --input example if it is missing.
+Unlike run_and_check_output, a non-applicable exit (code 99) counts as a skip.
+
+Methods that need a GPU (a gpu label in their Nextflow runner) are skipped on
+machines without one, such as the CPU-only GitHub Actions runners, so CI stays
+fast; on a GPU machine they run in full.
 
 Environment variables, for running the test by hand:
-- METHOD_TEST_INPUT: another input dataset, e.g. a human one
+- METHOD_TEST_INPUT: another input dataset
 - METHOD_TEST_ARGS: extra arguments, e.g. "--model /path/to/weights.zip" for
   methods whose weights must be passed in (UCE, SCimilarity)
+- METHOD_TEST_ALLOW_CPU=1: run GPU methods without a GPU (slow)
 """
 import os
+import shutil
 import subprocess
 import sys
 
@@ -35,10 +42,35 @@ from openproblems.project import read_viash_config  # noqa: E402
 config = read_viash_config(meta["config"])
 arguments = {arg["name"]: arg for arg in config["all_arguments"]}
 
+COMBAT = "resources_test/task_spatial_foundation_models/combat/dataset.anndata.zarr"
 example = arguments["--input"]["example"]
 if isinstance(example, list):  # viash stores examples as a list
     example = example[0]
-input_path = os.environ.get("METHOD_TEST_INPUT") or os.path.join(meta["resources_dir"], example)
+input_path = os.environ.get("METHOD_TEST_INPUT")
+if not input_path:
+    input_path = os.path.join(meta["resources_dir"], COMBAT)
+    if not os.path.exists(input_path):
+        print(f"{COMBAT} not found, using the --input example", flush=True)
+        input_path = os.path.join(meta["resources_dir"], example)
+
+labels = []
+for runner in config.get("runners", []):
+    if runner.get("type") == "nextflow":
+        label = runner.get("directives", {}).get("label", [])
+        labels += [label] if isinstance(label, str) else label
+needs_gpu = any(label.endswith("gpu") for label in labels)
+
+
+def gpu_available():
+    nvidia_smi = shutil.which("nvidia-smi")
+    if nvidia_smi is None:
+        return False
+    return subprocess.run([nvidia_smi, "-L"], capture_output=True).returncode == 0
+
+
+if needs_gpu and not gpu_available() and os.environ.get("METHOD_TEST_ALLOW_CPU") != "1":
+    print("SKIP: this method needs a GPU and none is available (set METHOD_TEST_ALLOW_CPU=1 to run anyway)")
+    sys.exit(0)
 output_path = "output.anndata.zarr"
 extra_args = os.environ.get("METHOD_TEST_ARGS", "").split()
 

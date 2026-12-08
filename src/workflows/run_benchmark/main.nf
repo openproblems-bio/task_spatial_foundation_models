@@ -19,6 +19,20 @@ methods = [
   scconcept,
   state,
   transcriptformer,
+  aido_cell,
+  scprint2,
+  scgpt_spatial,
+  genept,
+  scvi_census,
+  nicheformer,
+  sccello,
+  teddy,
+  stack,
+  bmfm_rna,
+  c2s_scale,
+  cellplm.run(
+    args: [model: file("s3://openproblems-work/cache/cellplm-ckpt.zip")]
+  ),
   scimilarity.run(
     args: [model: file("s3://openproblems-work/cache/scimilarity-model_v1.1.tar.gz")]
   ),
@@ -29,7 +43,9 @@ methods = [
 
 // construct list of aggregations, each of which is run on the output of every method
 aggregations = [
-  mean
+  mean,
+  // only applies to the uce method
+  pulsar
 ]
 
 // construct list of metrics
@@ -64,9 +80,15 @@ method_filter = { id, state, comp ->
   norm_check && paramset_check && method_check
 }
 
-// which aggregations are run on a cell embedding: the ones the user asked for
+// aggregations that only apply to the embedding of one method
+method_specific_aggregations = [pulsar: "uce"]
+
+// which aggregations are run on a cell embedding: the ones the user asked for,
+// skipping method-specific ones on other methods
 aggregation_filter = { id, state, comp ->
-  checkItemAllowed(
+  def required_method = method_specific_aggregations[comp.config.name]
+  def method_check = required_method == null || state.method_id == required_method
+  method_check && checkItemAllowed(
     comp.config.name,
     state.aggregations_include,
     state.aggregations_exclude,

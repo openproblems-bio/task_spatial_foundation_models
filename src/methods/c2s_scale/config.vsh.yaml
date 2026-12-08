@@ -1,0 +1,74 @@
+__merge__: ../../api/comp_fm_method.yaml
+
+name: c2s_scale
+label: C2S-Scale
+summary: Cell embeddings from C2S-Scale, a large language model trained on cells written as sentences of gene names.
+description: |
+  Cell2Sentence (C2S) writes each cell as the names of its expressed genes in
+  order of decreasing expression, and C2S-Scale trains large language models
+  on such cell sentences together with biological text. Each cell is written
+  as its top 200 genes inside the cell type prediction prompt, and the
+  embedding is the mean of the model's last hidden state over the prompt, as
+  in cell2sentence's embed_cells. The prompt template is fixed and padding is
+  masked, so embeddings are deterministic and do not depend on the batch.
+references:
+  doi:
+    - 10.1101/2025.04.14.648850
+links:
+  documentation: https://github.com/vandijklab/cell2sentence#readme
+  repository: https://github.com/vandijklab/cell2sentence
+
+info:
+  preferred_normalization: counts
+  variants:
+    c2s_scale_gemma_2_2b:
+      model_name: C2S-Scale-Gemma-2-2B
+    c2s_pythia_410m:
+      model_name: C2S-Pythia-410m-cell-type-prediction
+
+arguments:
+  - name: --model_name
+    type: string
+    description: |
+      C2S model: C2S-Scale-Gemma-2-2B (2304 dimensions) or the smaller
+      C2S-Pythia-410m-cell-type-prediction (1024 dimensions).
+    choices: [C2S-Scale-Gemma-2-2B, C2S-Pythia-410m-cell-type-prediction]
+    default: C2S-Scale-Gemma-2-2B
+  - name: --n_genes
+    type: integer
+    default: 200
+    description: Number of top expressed genes in each cell sentence.
+  - name: --batch_size
+    type: integer
+    default: 16
+    description: Cells per forward pass.
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/utils/embedder_io.py
+  - path: /src/utils/exit_codes.py
+
+engines:
+  - type: docker
+    image: openproblems/base_pytorch_nvidia:1
+    setup:
+      # The cell2sentence package is not needed: building sentences takes a few
+      # lines, and its embed_cells pools over padding and draws a random prompt
+      # template per cell. The Gemma tokenizer needs sentencepiece.
+      - type: docker
+        env:
+          - VIRTUAL_ENV=/opt/venv
+          - PATH=/opt/venv/bin:$PATH
+          - UV_PYTHON_INSTALL_DIR=/opt/uv-python
+        run: |
+          pip install --no-cache-dir uv && \
+            uv venv --python 3.12 /opt/venv && \
+            uv pip install --no-cache torch==2.8.0 transformers==4.57.6 sentencepiece safetensors anndata scikit-learn \
+              "openproblems @ git+https://github.com/openproblems-bio/core#subdirectory=packages/python/openproblems"
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [veryhightime, highmem, midcpu, biggpu]

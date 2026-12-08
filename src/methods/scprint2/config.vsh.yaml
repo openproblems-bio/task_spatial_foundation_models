@@ -1,0 +1,96 @@
+__merge__: ../../api/comp_fm_method.yaml
+
+name: scprint2
+label: scPRINT-2
+summary: Cell embeddings from scPRINT-2, a multi-species transformer pretrained on 350 million cells.
+description: |
+  scPRINT-2 is a transformer pretrained on about 350 million cells from 16
+  species, with genes tokenised by protein language model embeddings and an
+  expression input that pools each cell with its nearest neighbours
+  ("metacell"). Its cell embedding is made of a general part and one
+  disentangled part per predicted label (cell type, tissue, disease, age,
+  assay, ...). Cells are preprocessed as in the scPRINT-2 command line tool,
+  without dropping any, and the most expressed genes of each cell are used.
+references:
+  doi:
+    - 10.64898/2025.12.11.693702
+links:
+  documentation: https://github.com/cantinilab/scPRINT-2#readme
+  repository: https://github.com/cantinilab/scPRINT-2
+
+info:
+  preferred_normalization: counts
+  variants:
+    scprint2_all:
+      embedding: all
+    scprint2_no_assay:
+      embedding: no_assay
+    scprint2_other:
+      embedding: other
+
+arguments:
+  - name: --model
+    type: file
+    description: |
+      A scPRINT-2 checkpoint (.ckpt). If not given, small-v2.ckpt (890 MB) is
+      downloaded from jkobject/scPRINT at a pinned revision.
+    required: false
+  - name: --embedding
+    type: string
+    description: |
+      Which cell embedding to output: all parts concatenated (`all`, as
+      written by scPRINT-2), all parts except the assay one (`no_assay`, as in
+      the authors' own Open Problems script), or only the general part
+      (`other`).
+    choices: [all, no_assay, other]
+    default: all
+  - name: --max_len
+    type: integer
+    default: 2000
+    description: Number of most expressed genes per cell given to the model.
+  - name: --batch_size
+    type: integer
+    default: 64
+    description: Cells per forward pass.
+  - name: --chunk_size
+    type: integer
+    default: 20000
+    description: |
+      Cells to preprocess and embed at a time. scPRINT-2 densifies its input
+      over all genes of the organism, so large datasets are embedded in chunks.
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/utils/embedder_io.py
+  - path: /src/utils/exit_codes.py
+
+engines:
+  - type: docker
+    image: openproblems/base_pytorch_nvidia:1
+    setup:
+      # Follows the Dockerfile of scPRINT-2 1.0.3, in its own venv: scprint2 pins
+      # torch 2.8.0 (CUDA 12) and lamindb 2.1.1. scdataloader needs a local
+      # lamindb instance with the bionty ontologies, populated at build time
+      # (the last step downloads gene tables from a public lamindb instance).
+      - type: docker
+        env:
+          - VIRTUAL_ENV=/opt/venv
+          - PATH=/opt/venv/bin:$PATH
+          - UV_PYTHON_INSTALL_DIR=/opt/uv-python
+        run: |
+          pip install --no-cache-dir uv && \
+            uv venv --python 3.12 /opt/venv && \
+            uv pip install --no-cache scprint2==1.0.3 scdataloader==2.1.3 simpler-flash==1.3.5 scikit-learn \
+              "openproblems @ git+https://github.com/openproblems-bio/core#subdirectory=packages/python/openproblems" && \
+            lamin init --storage ./main --name main --modules bionty && \
+            lamin load anonymous/main && \
+            python -c 'import bionty as bt; bt.core.sync_all_sources_to_latest()' && \
+            python -c 'from scdataloader.utils import populate_my_ontology; populate_my_ontology(organisms_clade=["vertebrates"], sex=["PATO:0000384", "PATO:0000383"], organisms=["NCBITaxon:10090", "NCBITaxon:9606"])' && \
+            python -c 'from scdataloader.utils import _adding_scbasecamp_genes; _adding_scbasecamp_genes()'
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [hightime, highmem, midcpu, gpu, highsharedmem]

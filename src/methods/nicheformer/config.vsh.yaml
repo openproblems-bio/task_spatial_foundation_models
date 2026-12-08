@@ -1,0 +1,75 @@
+__merge__: ../../api/comp_fm_method.yaml
+
+name: nicheformer
+label: Nicheformer
+summary: Cell embeddings from Nicheformer, a transformer pretrained on 110 million dissociated and spatial cells.
+description: |
+  Nicheformer is pretrained on SpatialCorpus-110M, which combines dissociated
+  single-cell and spatial transcriptomics data from human and mouse. Each cell
+  is encoded as its genes ranked by expression relative to a
+  technology-specific mean, preceded by species, assay and modality tokens.
+  Dissociated cells are embedded with the 'dissociated' modality token. The
+  cell embedding is the mean over the gene positions of the last layer, as
+  computed by the model's own get_embeddings.
+references:
+  doi:
+    - 10.1038/s41592-025-02814-z
+links:
+  documentation: https://github.com/theislab/nicheformer#readme
+  repository: https://github.com/theislab/nicheformer
+
+info:
+  preferred_normalization: counts
+
+arguments:
+  - name: --assay
+    type: string
+    description: |
+      Assay token to give every cell. The datasets don't record the assay, so
+      the generic 10x token is the default.
+    choices:
+      - "10x transcription profiling"
+      - "10x 3' transcription profiling"
+      - "10x 5' transcription profiling"
+      - "10x 3' v1"
+      - "10x 3' v2"
+      - "10x 3' v3"
+      - "10x 5' v1"
+      - "10x 5' v2"
+      - "CITE-seq"
+      - "Smart-seq v4"
+    default: "10x transcription profiling"
+  - name: --batch_size
+    type: integer
+    default: 32
+    description: Cells per forward pass.
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/utils/embedder_io.py
+  - path: /src/utils/exit_codes.py
+
+engines:
+  - type: docker
+    image: openproblems/base_pytorch_nvidia:1
+    setup:
+      # The nicheformer package can't be installed on Python 3.12 (it pins
+      # pandas 1.5.3), so the model class is loaded from its pinned Hugging Face
+      # revision and the tokenisation is done in the script.
+      - type: docker
+        env:
+          - VIRTUAL_ENV=/opt/venv
+          - PATH=/opt/venv/bin:$PATH
+          - UV_PYTHON_INSTALL_DIR=/opt/uv-python
+        run: |
+          pip install --no-cache-dir uv && \
+            uv venv --python 3.12 /opt/venv && \
+            uv pip install --no-cache torch==2.8.0 transformers==4.49.0 safetensors anndata scikit-learn \
+              "openproblems @ git+https://github.com/openproblems-bio/core#subdirectory=packages/python/openproblems"
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [hightime, midmem, midcpu, gpu]

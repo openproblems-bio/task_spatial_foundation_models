@@ -1,0 +1,59 @@
+__merge__: ../../api/comp_fm_method.yaml
+
+name: genept
+label: GenePT-w
+summary: Expression-weighted average of LLM text embeddings of each gene's NCBI summary (GenePT-w).
+description: |
+  GenePT represents each gene by an OpenAI text embedding of its NCBI gene
+  summary. GenePT-w embeds a cell as the average of these gene embeddings,
+  weighted by the cell's log-normalised expression (10,000 counts per cell,
+  log1p), scaled to unit L2 norm. It needs no training or GPU, and serves as a
+  baseline that uses only prior knowledge from text. This is a
+  reimplementation of the formula in the paper, using the precomputed
+  embeddings from Zenodo (CC-BY-4.0).
+references:
+  doi:
+    - 10.1038/s41551-024-01284-6
+links:
+  documentation: https://github.com/yiqunchen/GenePT#readme
+  repository: https://github.com/yiqunchen/GenePT
+
+info:
+  preferred_normalization: counts
+  variants:
+    genept_ada_002:
+      embedding_model: ada_002
+    genept_text_embedding_3_large:
+      embedding_model: text_embedding_3_large
+
+arguments:
+  - name: --embedding_model
+    type: string
+    description: |
+      Which gene embeddings to use: text-embedding-ada-002 (1536 dimensions,
+      as in the paper) or text-embedding-3-large (3072 dimensions).
+    choices: [ada_002, text_embedding_3_large]
+    default: ada_002
+  - name: --embeddings
+    type: file
+    description: |
+      The Zenodo archive GenePT_emebdding_v2.zip, or the pickle for
+      --embedding_model extracted from it. If not given, the archive (574 MB)
+      is downloaded and checked against its md5.
+    required: false
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/utils/embedder_io.py
+  - path: /src/utils/exit_codes.py
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [midtime, highmem, lowcpu]

@@ -7,6 +7,10 @@ import numpy as np
 import scgpt
 import torch
 
+# scgpt's embed_data calls os.sched_getaffinity, which only exists on Linux
+if not hasattr(os, "sched_getaffinity"):
+    os.sched_getaffinity = lambda pid: set(range(os.cpu_count()))
+
 ## VIASH START
 par = {
     "input": "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/dataset.anndata.zarr",

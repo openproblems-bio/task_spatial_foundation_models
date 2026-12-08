@@ -1,0 +1,77 @@
+__merge__: ../../api/comp_fm_method.yaml
+
+name: teddy
+label: TEDDY
+summary: Cell embeddings from TEDDY-G, a family of rank-based transformers pretrained on 116 million cells.
+description: |
+  TEDDY-G models are transformers pretrained with masked gene prediction on
+  rank-value encoded cells, as in Geneformer, but at larger scale. Each cell
+  is normalised to 10,000 counts, divided by gene medians, and encoded as its
+  top 2048 genes by rank, without annotation tokens. The cell embedding is the
+  mean of the last layer, over all positions as in the upstream tutorial
+  (`all_positions`) or over the gene tokens only (`genes`).
+references:
+  doi:
+    - 10.48550/arXiv.2503.03485
+links:
+  documentation: https://huggingface.co/Merck/TEDDY
+  repository: https://huggingface.co/Merck/TEDDY
+
+info:
+  preferred_normalization: counts
+  variants:
+    teddy_70m:
+      model_name: 70M
+    teddy_160m:
+      model_name: 160M
+    teddy_400m:
+      model_name: 400M
+
+arguments:
+  - name: --model_name
+    type: string
+    description: TEDDY-G model size; embedding dimensions are 512, 768 and 1024.
+    choices: [70M, 160M, 400M]
+    default: 400M
+  - name: --pooling
+    type: string
+    description: Mean over all 2048 positions, as upstream, or over the gene tokens only.
+    choices: [all_positions, genes]
+    default: all_positions
+  - name: --batch_size
+    type: integer
+    default: 8
+    description: Cells per forward pass.
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/utils/embedder_io.py
+  - path: /src/utils/exit_codes.py
+
+engines:
+  - type: docker
+    image: openproblems/base_pytorch_nvidia:1
+    setup:
+      # The teddy package pins Python 3.11.10 exactly, so only its model code
+      # (and gene medians) is used, from the HF repo without weights.
+      - type: docker
+        env:
+          - VIRTUAL_ENV=/opt/venv
+          - PATH=/opt/venv/bin:$PATH
+          - UV_PYTHON_INSTALL_DIR=/opt/uv-python
+          - TEDDY_DIR=/opt/TEDDY
+          - GIT_LFS_SKIP_SMUDGE=1
+        run: |
+          pip install --no-cache-dir uv && \
+            uv venv --python 3.12 /opt/venv && \
+            uv pip install --no-cache torch==2.8.0 transformers==4.57.6 safetensors anndata scikit-learn \
+              "openproblems @ git+https://github.com/openproblems-bio/core#subdirectory=packages/python/openproblems" && \
+            git clone https://huggingface.co/Merck/TEDDY /opt/TEDDY && \
+            cd /opt/TEDDY && git checkout 8c880aa67674042ccdc254bccb5de081092a48bf
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [hightime, highmem, midcpu, biggpu]

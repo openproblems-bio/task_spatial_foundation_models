@@ -1,0 +1,73 @@
+__merge__: ../../api/comp_fm_method.yaml
+
+name: bmfm_rna
+label: BMFM-RNA
+summary: Cell embeddings from IBM's BMFM-RNA, a BERT model pretrained on CELLxGENE with whole-cell expression decoding.
+description: |
+  BMFM-RNA models are transformers over the genes and expression values of a
+  cell, pretrained on CELLxGENE. The default checkpoint (110M parameters) is
+  trained with whole-cell expression decoding (WCED) plus multitask
+  objectives. Protein-coding genes are matched by symbol, counts are
+  normalised and log-transformed by the model's data pipeline, and the CLS
+  token of the last layer is the cell embedding (768 dimensions).
+references:
+  doi:
+    - 10.48550/arXiv.2506.14861
+links:
+  documentation: https://github.com/BiomedSciAI/biomed-multi-omic#readme
+  repository: https://github.com/BiomedSciAI/biomed-multi-omic
+
+info:
+  preferred_normalization: counts
+  variants:
+    bmfm_rna_wced:
+      model_name: biomed.rna.bert.110m.wced.multitask.v1
+    bmfm_rna_mlm:
+      model_name: biomed.rna.bert.110m.mlm.multitask.v1
+
+arguments:
+  - name: --model_name
+    type: string
+    description: BMFM-RNA checkpoint (from the ibm-research Hugging Face organisation).
+    choices: [biomed.rna.bert.110m.wced.multitask.v1, biomed.rna.bert.110m.mlm.multitask.v1]
+    default: biomed.rna.bert.110m.wced.multitask.v1
+  - name: --max_length
+    type: integer
+    default: 1024
+    description: Maximum number of genes per cell, including the CLS token.
+  - name: --batch_size
+    type: integer
+    default: 16
+    description: Cells per forward pass.
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/utils/embedder_io.py
+  - path: /src/utils/exit_codes.py
+
+engines:
+  - type: docker
+    image: openproblems/base_pytorch_nvidia:1
+    setup:
+      # bmfm-targets is not on PyPI; it needs transformers 5 and builds hic-straw
+      # from source (no cp312 wheel), which needs the libcurl headers
+      - type: apt
+        packages: [libcurl4-openssl-dev]
+      - type: docker
+        env:
+          - VIRTUAL_ENV=/opt/venv
+          - PATH=/opt/venv/bin:$PATH
+          - UV_PYTHON_INSTALL_DIR=/opt/uv-python
+        run: |
+          pip install --no-cache-dir uv && \
+            uv venv --python 3.12 /opt/venv && \
+            uv pip install --no-cache torch==2.8.0 scikit-learn \
+              "bmfm-targets @ git+https://github.com/BiomedSciAI/biomed-multi-omic@0917a950aed320e2a997fa88dfa8e6ebfad559d7" \
+              "openproblems @ git+https://github.com/openproblems-bio/core#subdirectory=packages/python/openproblems"
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [hightime, highmem, midcpu, gpu]
