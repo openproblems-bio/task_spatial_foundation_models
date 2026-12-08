@@ -57,7 +57,7 @@ argument_groups:
           metric, by `<namespace>/<name>`, e.g.:
 
             aggregations/mean: Kd9wBqdSyZ9P0000
-            metrics/loo_accuracy: 4uLmB1sXvz3h0001
+            metrics/balanced_accuracy: 4uLmB1sXvz3h0001
   - name: Intermediate outputs
     description: |
       By default, only the results are published. The outputs of the methods,
@@ -160,7 +160,7 @@ dependencies:
     repository: openproblems
   - name: reporting/process_task_results
     repository: openproblems
-  - name: control_methods/random_embedding
+  - name: control_methods/no_information
   - name: control_methods/true_label_embedding
   - name: methods/pca
   - name: methods/scvi
@@ -172,7 +172,7 @@ dependencies:
   - name: methods/scimilarity
   - name: methods/uce
   - name: aggregations/mean
-  - name: metrics/loo_accuracy
+  - name: metrics/balanced_accuracy
 
 runners:
   - type: nextflow

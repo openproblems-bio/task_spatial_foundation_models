@@ -9,12 +9,14 @@
     samples are instead split at random into two groups as a placeholder label; without
     either, it fails. `workflows/process_datasets` passes both on, per dataset.
   - `methods/pca`: PCA of the normalized expression of the most highly variable genes.
-  - `control_methods/random_embedding` (negative control) and
-    `control_methods/true_label_embedding` (positive control).
+  - `control_methods/no_information` (negative control: the same vector for every cell)
+    and `control_methods/true_label_embedding` (positive control).
   - `aggregations/mean`: a new component type that turns a cell embedding into one
     vector per sample, here by averaging the cells of each sample.
-  - `metrics/loo_accuracy`: leave-one-sample-out accuracy of a logistic regression that
-    predicts the sample label from the sample representations.
+  - `metrics/balanced_accuracy`: balanced accuracy of a logistic regression that predicts
+    the sample label from the sample representations, in repeated stratified
+    cross-validation. A representation without information scores exactly 1 divided by
+    the number of labels.
   - `workflows/run_benchmark`: runs every aggregation on every method, and every metric
     on every aggregation. A combination of a method and an aggregation is reported as a
     paramset of the method; only these runs and the metric runs are listed in

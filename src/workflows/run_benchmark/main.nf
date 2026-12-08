@@ -9,7 +9,7 @@ workflow auto {
 
 // construct list of methods and control methods
 methods = [
-  random_embedding,
+  no_information,
   true_label_embedding,
   pca,
   scvi,
@@ -34,7 +34,7 @@ aggregations = [
 
 // construct list of metrics
 metrics = [
-  loo_accuracy
+  balanced_accuracy
 ]
 
 // the file names of the outputs that can be stored with --store_steps

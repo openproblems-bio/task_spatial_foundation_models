@@ -24,9 +24,9 @@ common dataset
 |---|---|
 | data processor | `process_dataset`: the sample of each cell is `--obs_sample` (default `batch`). The label of each sample is `--obs_label`, which must be the same for every cell of a sample. Only with `--random_label`, the samples are instead split at random into two groups (`random_split`), as a placeholder for testing the pipeline; without either, it fails. |
 | methods | `pca`: PCA of the normalized expression of the 2000 most highly variable genes. |
-| control methods | `random_embedding` (negative): random numbers. `true_label_embedding` (positive): the one-hot encoding of the label of each cell's sample. |
+| control methods | `no_information` (negative): the same vector of zeros for every cell. `true_label_embedding` (positive): the one-hot encoding of the label of each cell's sample. |
 | aggregations | `mean`: the mean embedding of the cells of each sample. |
-| metrics | `loo_accuracy`: leave-one-sample-out accuracy of a logistic regression on the standardized sample representations. |
+| metrics | `balanced_accuracy`: balanced accuracy of a logistic regression on the standardized sample representations, in repeated stratified cross-validation. Without information, it scores exactly 1 / number of labels. |
 
 The file formats are in `src/api/file_*.yaml` and the interfaces of the component types
 in `src/api/comp_*.yaml`. Aggregations are a component type of their own
@@ -79,9 +79,10 @@ are amd64 only. With Nextflow 25.10 or later, set `NXF_SYNTAX_PARSER=v1`, as the
 config parser rejects the `nextflow.config` that Viash 0.9.7 generates.
 
 The common test dataset has only 3 donors, so 3 samples, and a random placeholder label:
-the test scores are noise. Even `true_label_embedding` scores 0.67 instead of 1, as the
-label with a single sample cannot be predicted when that sample is held out. A test
-dataset with more samples is needed to check that the metrics work.
+the test scores are noise, and as one label has a single sample, even the controls do
+not score 0.5 and 1. On the full Diabetic Kidney Disease dataset (11 donors, label
+`disease` or `sex`), `no_information` scores exactly 0.5 and `true_label_embedding` 1. A
+small test version of that dataset would let CI check the controls too.
 
 ### To do
 

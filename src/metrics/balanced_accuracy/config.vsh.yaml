@@ -1,0 +1,60 @@
+__merge__: ../../api/comp_metric.yaml
+
+name: balanced_accuracy
+
+info:
+  metrics:
+    - name: balanced_accuracy
+      label: Balanced accuracy
+      summary: "How well a classifier trained on the other samples predicts the label of a sample, averaged over the labels."
+      description: |
+        The samples are split into folds with the same proportion of each label
+        (stratified cross-validation). A logistic regression is trained on the
+        standardized representations of the samples outside a fold and predicts the
+        labels of the samples in it. The balanced accuracy is the fraction of the
+        samples of each label that is predicted correctly, averaged over the labels.
+        The cross-validation is repeated with different splits, and the score is the
+        mean balanced accuracy of the repeats.
+
+        The classifier weighs the labels equally and has no intercept, so its
+        predictions depend only on the representations and not on how common each
+        label is. A representation without information therefore scores exactly
+        1 divided by the number of labels, e.g. 0.5 for two labels.
+      references:
+        doi: 10.48550/arXiv.2008.05756
+      min: 0
+      max: 1
+      maximize: true
+
+arguments:
+  - name: "--n_splits"
+    type: integer
+    default: 5
+    description: |
+      Number of folds of the cross-validation. It is lowered to the number of samples
+      of the least common label if that is smaller, but kept at least 2.
+  - name: "--n_repeats"
+    type: integer
+    default: 10
+    description: Number of times the cross-validation is repeated with different splits.
+  - name: "--seed"
+    type: integer
+    default: 0
+    description: A seed for the splits.
+
+resources:
+  - type: python_script
+    path: script.py
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+    setup:
+      - type: python
+        packages: scikit-learn
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [lowtime, lowmem, lowcpu]
