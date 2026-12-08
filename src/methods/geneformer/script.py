@@ -81,7 +81,8 @@ adata = read_dataset(par["input"])
 require_human(adata, "Geneformer")
 require_var(adata, "feature_id", "Geneformer")
 
-adata.var_names = adata.var["feature_id"].astype(str)
+# plain values: a named index clashes with the feature_id column when writing
+adata.var_names = adata.var["feature_id"].astype(str).to_numpy()
 if not all(name.startswith("ENSG") for name in adata.var_names):
     exit_non_applicable("Geneformer requires Ensembl gene IDs in var['feature_id']")
 

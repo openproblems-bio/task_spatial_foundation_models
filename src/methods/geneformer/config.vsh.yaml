@@ -64,6 +64,8 @@ engines:
       - type: python
         pip:
           - pyarrow<15.0.0a0,>=14.0.1
+          # Geneformer indexes Series by position with [], which pandas 3 reads as labels
+          - pandas<3
           - huggingface_hub
       # Pin the code to the same revision as the V2 weights. Skip LFS so the
       # image does not carry every checkpoint in the repo; weights are fetched
