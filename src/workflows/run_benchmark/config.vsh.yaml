@@ -179,10 +179,13 @@ dependencies:
   - name: control_methods/true_label_embedding
   - name: methods/pca
   - name: methods/cell_type_proportions
+  - name: methods/hvg_expression
   - name: aggregations/mean
   - name: aggregations/max
   - name: aggregations/gem
   - name: aggregations/cell_type_mean_proportions
+  - name: aggregations/gloscope
+  - name: aggregations/mofa
   - name: metrics/balanced_accuracy
 
 runners:

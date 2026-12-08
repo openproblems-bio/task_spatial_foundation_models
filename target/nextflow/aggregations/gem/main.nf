@@ -3384,7 +3384,7 @@ meta = [
     "engine" : "docker",
     "output" : "target/nextflow/aggregations/gem",
     "viash_version" : "0.9.7",
-    "git_commit" : "8f913a859494cbf40e72744804d43226c036d022",
+    "git_commit" : "3f7fce64ecf15d88bd82c523e6c9197ab9a3b8a4",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_foundation_models"
   },
   "package_config" : {

@@ -3461,6 +3461,12 @@ meta = [
       }
     },
     {
+      "name" : "methods/hvg_expression",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
       "name" : "aggregations/mean",
       "repository" : {
         "type" : "local"
@@ -3480,6 +3486,18 @@ meta = [
     },
     {
       "name" : "aggregations/cell_type_mean_proportions",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
+      "name" : "aggregations/gloscope",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
+      "name" : "aggregations/mofa",
       "repository" : {
         "type" : "local"
       }
@@ -3547,7 +3565,7 @@ meta = [
     "engine" : "native",
     "output" : "target/nextflow/workflows/run_benchmark",
     "viash_version" : "0.9.7",
-    "git_commit" : "8f913a859494cbf40e72744804d43226c036d022",
+    "git_commit" : "3f7fce64ecf15d88bd82c523e6c9197ab9a3b8a4",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_foundation_models"
   },
   "package_config" : {
@@ -3633,10 +3651,13 @@ include { no_information } from "${meta.resources_dir}/../../../nextflow/control
 include { true_label_embedding } from "${meta.resources_dir}/../../../nextflow/control_methods/true_label_embedding/main.nf"
 include { pca } from "${meta.resources_dir}/../../../nextflow/methods/pca/main.nf"
 include { cell_type_proportions } from "${meta.resources_dir}/../../../nextflow/methods/cell_type_proportions/main.nf"
+include { hvg_expression } from "${meta.resources_dir}/../../../nextflow/methods/hvg_expression/main.nf"
 include { mean } from "${meta.resources_dir}/../../../nextflow/aggregations/mean/main.nf"
 include { max } from "${meta.resources_dir}/../../../nextflow/aggregations/max/main.nf"
 include { gem } from "${meta.resources_dir}/../../../nextflow/aggregations/gem/main.nf"
 include { cell_type_mean_proportions } from "${meta.resources_dir}/../../../nextflow/aggregations/cell_type_mean_proportions/main.nf"
+include { gloscope } from "${meta.resources_dir}/../../../nextflow/aggregations/gloscope/main.nf"
+include { mofa } from "${meta.resources_dir}/../../../nextflow/aggregations/mofa/main.nf"
 include { balanced_accuracy } from "${meta.resources_dir}/../../../nextflow/metrics/balanced_accuracy/main.nf"
 
 // inner workflow
@@ -3655,7 +3676,8 @@ methods = [
   no_information,
   true_label_embedding,
   pca,
-  cell_type_proportions
+  cell_type_proportions,
+  hvg_expression
 ]
 
 // construct list of aggregations, each of which is run on the output of every method
@@ -3663,7 +3685,9 @@ aggregations = [
   mean,
   max,
   gem,
-  cell_type_mean_proportions
+  cell_type_mean_proportions,
+  gloscope,
+  mofa
 ]
 
 // construct list of metrics

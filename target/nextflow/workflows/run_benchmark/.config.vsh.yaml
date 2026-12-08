@@ -353,6 +353,9 @@ dependencies:
 - name: "methods/cell_type_proportions"
   repository:
     type: "local"
+- name: "methods/hvg_expression"
+  repository:
+    type: "local"
 - name: "aggregations/mean"
   repository:
     type: "local"
@@ -363,6 +366,12 @@ dependencies:
   repository:
     type: "local"
 - name: "aggregations/cell_type_mean_proportions"
+  repository:
+    type: "local"
+- name: "aggregations/gloscope"
+  repository:
+    type: "local"
+- name: "aggregations/mofa"
   repository:
     type: "local"
 - name: "metrics/balanced_accuracy"
@@ -408,7 +417,7 @@ build_info:
   output: "target/nextflow/workflows/run_benchmark"
   executable: "target/nextflow/workflows/run_benchmark/main.nf"
   viash_version: "0.9.7"
-  git_commit: "8f913a859494cbf40e72744804d43226c036d022"
+  git_commit: "3f7fce64ecf15d88bd82c523e6c9197ab9a3b8a4"
   git_remote: "https://github.com/openproblems-bio/task_spatial_foundation_models"
   dependencies:
   - "target/dependencies/github/openproblems-bio/openproblems/build/main/nextflow/utils/extract_uns_metadata"
@@ -418,10 +427,13 @@ build_info:
   - "target/nextflow/control_methods/true_label_embedding"
   - "target/nextflow/methods/pca"
   - "target/nextflow/methods/cell_type_proportions"
+  - "target/nextflow/methods/hvg_expression"
   - "target/nextflow/aggregations/mean"
   - "target/nextflow/aggregations/max"
   - "target/nextflow/aggregations/gem"
   - "target/nextflow/aggregations/cell_type_mean_proportions"
+  - "target/nextflow/aggregations/gloscope"
+  - "target/nextflow/aggregations/mofa"
   - "target/nextflow/metrics/balanced_accuracy"
 package_config:
   name: "task_spatial_foundation_models"
