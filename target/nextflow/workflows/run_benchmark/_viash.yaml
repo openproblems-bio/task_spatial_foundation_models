@@ -1,0 +1,53 @@
+viash_version: 0.9.7
+name: task_spatial_foundation_models
+organization: openproblems-bio
+version: build_main
+license: MIT
+keywords: [single-cell, openproblems, benchmark, foundation models, sample representation, clinical variables]
+links:
+  issue_tracker: https://github.com/openproblems-bio/task_spatial_foundation_models/issues
+  repository: https://github.com/openproblems-bio/task_spatial_foundation_models
+  docker_registry: ghcr.io
+# TODO: draft text, to be reviewed by the task authors.
+label: Foundation model sample representations
+summary: Evaluate how well sample-level representations, built by aggregating the cell embeddings of foundation models, capture clinical variables.
+description: |
+  Single-cell foundation models (scFMs) embed each cell of a dataset. Many clinical
+  questions, however, are asked at the level of a sample or a patient: the grade of a
+  tumor, a diagnosis, or survival. Answering them with an scFM requires turning the cell
+  embeddings of a sample into one sample-level representation.
+
+  In this task, each method embeds the cells of a dataset. Each aggregation then turns
+  the cell embeddings of every sample into one vector per sample, for example by
+  averaging them. Each metric evaluates how well these sample vectors capture a
+  sample-level variable that the methods never see. Every combination of method and
+  aggregation is evaluated, so that the benchmark tells which foundation models, and
+  which ways of aggregating their embeddings, give the most informative sample
+  representations.
+info:
+  # TODO: replace the template thumbnail with an image of this task (.svg, 450x150 px).
+  image: thumbnail.svg
+  test_resources:
+    # a common dataset, created in https://github.com/openproblems-bio/datasets
+    - path: lamin://openproblems-bio/openproblems-staging/artifact/NcNUHGCs1hm3sYJ70005
+      dest: resources_test/common/cxg_mouse_pancreas_atlas/dataset.anndata.zarr
+  # TODO: created by scripts/create_test_resources/cxg_mouse_pancreas_atlas.py --upload.
+  # Uncomment and fill in the uid of the collection it prints, so that
+  # `scripts/sync_resources.sh` and CI can download the task's test resources.
+  # - path: lamin://openproblems-bio/openproblems-staging/collection/<uid>
+  #   dest: resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas
+  #   strip_prefix: resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/
+# TODO: add the authors of the task.
+authors:
+  - name: TODO
+    roles: [author, maintainer]
+    info:
+      github: TODO
+config_mods: |
+  .runners[.type == "nextflow"].config.labels := { lowmem : "memory = 20.Gb", midmem : "memory = 50.Gb", highmem : "memory = 100.Gb", lowcpu : "cpus = 5", midcpu : "cpus = 15", highcpu : "cpus = 30", lowtime : "time = 1.h", midtime : "time = 4.h", hightime : "time = 8.h", veryhightime : "time = 24.h" }
+  .engines[.type == "docker"].setup += { type: "docker", env: ["ANNDATA_AUTO_SHARD_ZARR_V3=1", "OMP_NUM_THREADS=4", "OPENBLAS_NUM_THREADS=4", "MKL_NUM_THREADS=4", "NUMBA_NUM_THREADS=4"] }
+repositories:
+  - name: openproblems
+    type: github
+    repo: openproblems-bio/openproblems
+    tag: build/main

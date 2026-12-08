@@ -1,0 +1,36 @@
+__merge__: ../../api/comp_control_method.yaml
+
+name: random_embedding
+label: Random embedding
+summary: "A negative control: each cell is embedded by random numbers that carry no information about its sample."
+description: |
+  A negative control, where each cell gets a vector of random numbers drawn from a
+  standard normal distribution. The sample representations made from it carry no
+  information about the samples, so its scores show what a metric gives by chance.
+
+info:
+  preferred_normalization: counts
+
+arguments:
+  - name: "--n_dims"
+    type: integer
+    default: 50
+    description: Number of dimensions of the random embedding.
+  - name: "--seed"
+    type: integer
+    default: 0
+    description: A seed for the random numbers.
+
+resources:
+  - type: python_script
+    path: script.py
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [lowtime, lowmem, lowcpu]

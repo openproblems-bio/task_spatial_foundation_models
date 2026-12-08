@@ -1,0 +1,28 @@
+__merge__: ../../api/comp_control_method.yaml
+
+name: true_label_embedding
+label: True label embedding
+summary: "A positive control: each cell is embedded by the one-hot encoding of the label of its sample."
+description: |
+  A positive control, where each cell is embedded by the one-hot encoding of the true
+  label of its sample, taken from the solution. Every cell of a sample gets the same
+  vector, and samples with the same label get the same vector, so the sample
+  representations made from it separate the labels perfectly. Its scores show the
+  best a metric can give.
+
+info:
+  preferred_normalization: counts
+
+resources:
+  - type: python_script
+    path: script.py
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [lowtime, lowmem, lowcpu]

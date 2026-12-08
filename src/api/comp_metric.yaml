@@ -1,0 +1,29 @@
+namespace: "metrics"
+info:
+  type: metric
+  type_info:
+    label: Metric
+    summary: A metric of how well sample representations capture the sample labels.
+    description: |
+      A metric that evaluates how well the sample representations made by an
+      aggregation of a method's cell embedding capture the sample-level labels.
+arguments:
+  - name: "--input_solution"
+    __merge__: file_solution.yaml
+    direction: input
+    required: true
+  - name: "--input_aggregated"
+    __merge__: file_aggregated.yaml
+    direction: input
+    required: true
+  - name: "--output"
+    __merge__: file_score.yaml
+    direction: output
+    required: true
+test_resources:
+  - type: python_script
+    path: /common/component_tests/run_and_check_output.py
+  - type: python_script
+    path: /common/component_tests/check_config.py
+  - path: /resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas
+    dest: resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas

@@ -1,0 +1,25 @@
+type: file
+example: "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/embedding.anndata.zarr"
+label: "Cell embedding"
+summary: "The embedding of each cell, as output by a method."
+info:
+  format:
+    type: anndata_zarr
+    obsm:
+      - type: double
+        name: X_emb
+        description: The embedding of each cell. The rows are the cells of the dataset, in the same order.
+        required: true
+    uns:
+      - type: string
+        name: dataset_id
+        description: "A unique identifier for the dataset"
+        required: true
+      - type: string
+        name: normalization_id
+        description: "Which normalization was used"
+        required: true
+      - type: string
+        name: method_id
+        description: "A unique identifier for the method"
+        required: true

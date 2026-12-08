@@ -1,0 +1,59 @@
+type: file
+example: "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/dataset.anndata.zarr"
+label: "Dataset"
+summary: "The cells to embed, with the sample each cell belongs to, but without the sample-level labels."
+info:
+  format:
+    type: anndata_zarr
+    layers:
+      - type: integer
+        name: counts
+        description: Raw counts
+        required: true
+      - type: double
+        name: normalized
+        description: Normalized counts
+        required: true
+    obs:
+      - type: string
+        name: sample_id
+        description: The sample each cell belongs to. Aggregations make one vector per sample.
+        required: true
+      - type: string
+        name: batch
+        description: Batch information
+        required: true
+      - type: string
+        name: cell_type
+        description: Cell type information
+        required: true
+    var:
+      - type: boolean
+        name: hvg
+        description: Whether or not the feature is considered to be a 'highly variable gene'
+        required: true
+      - type: double
+        name: hvg_score
+        description: A ranking of the features by hvg.
+        required: true
+      - type: string
+        name: feature_id
+        description: A database identifier for the feature, usually an ENSEMBL ID.
+        required: false
+      - type: string
+        name: feature_name
+        description: A human-readable name for the feature, usually a gene symbol.
+        required: false
+    uns:
+      - type: string
+        name: dataset_id
+        description: "A unique identifier for the dataset"
+        required: true
+      - type: string
+        name: normalization_id
+        description: "Which normalization was used"
+        required: true
+      - name: dataset_organism
+        type: string
+        description: The organism of the sample in the dataset.
+        required: false

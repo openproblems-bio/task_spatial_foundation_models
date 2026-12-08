@@ -1,0 +1,42 @@
+__merge__: ../../api/comp_data_processor.yaml
+name: process_dataset
+arguments:
+  - name: "--obs_sample"
+    type: "string"
+    description: "Which .obs column holds the sample each cell belongs to."
+    default: "batch"
+  - name: "--obs_label"
+    type: "string"
+    description: |
+      Which .obs column holds the sample-level label, e.g. the grade of a tumor. Its
+      value must be the same for every cell of a sample. Either this or
+      `--random_label` is required.
+    required: false
+  - name: "--random_label"
+    type: "boolean"
+    description: |
+      Instead of a real label, split the samples at random into two groups of (nearly)
+      equal size, as a placeholder label for testing the pipeline on datasets without a
+      sample-level variable. The scores are then meaningless, so this has to be asked
+      for explicitly, and the solution records it as `random_split`.
+    default: false
+    info:
+      test_default: true
+  - name: "--seed"
+    type: "integer"
+    description: "A seed for the random split of the placeholder label."
+    default: 123
+resources:
+  - type: python_script
+    path: script.py
+  - path: /common/helper_functions/subset_h5ad_by_format.py
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [midtime, highmem, midcpu]

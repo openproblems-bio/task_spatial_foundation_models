@@ -1,0 +1,31 @@
+namespace: aggregations
+info:
+  type: aggregation
+  type_info:
+    label: Aggregation
+    summary: Turns the cell embedding of a method into one vector per sample.
+    description: |
+      An aggregation turns the embeddings of the cells of each sample into one
+      vector per sample, for example by averaging them. Every aggregation is run on
+      the output of every method, and the metrics evaluate the resulting sample
+      representations.
+arguments:
+  - name: --input_dataset
+    __merge__: file_dataset.yaml
+    required: true
+    direction: input
+  - name: --input_embedding
+    __merge__: file_embedding.yaml
+    required: true
+    direction: input
+  - name: --output
+    __merge__: file_aggregated.yaml
+    required: true
+    direction: output
+test_resources:
+  # check_config.py only accepts methods, control methods and metrics, so like the
+  # data processors, an aggregation is only tested by running it
+  - type: python_script
+    path: /common/component_tests/run_and_check_output.py
+  - path: /resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas
+    dest: resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas

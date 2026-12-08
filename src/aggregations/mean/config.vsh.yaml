@@ -1,0 +1,23 @@
+__merge__: ../../api/comp_aggregation.yaml
+
+name: mean
+label: Mean
+summary: "Each sample is represented by the mean of the embeddings of its cells."
+description: |
+  Each sample is represented by the average of the embeddings of all of its cells,
+  with every cell weighted equally. Samples with many cells of one cell type are
+  therefore dominated by that cell type.
+
+resources:
+  - type: python_script
+    path: script.py
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [lowtime, midmem, lowcpu]
