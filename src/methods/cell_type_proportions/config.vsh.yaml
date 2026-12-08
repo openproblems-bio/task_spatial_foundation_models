@@ -1,0 +1,41 @@
+__merge__: ../../api/comp_method.yaml
+
+name: cell_type_proportions
+label: Cell type proportions
+summary: "A baseline without a model: each sample is represented by the fraction of its cells of each cell type."
+description: |
+  A baseline that uses the cell type annotation only, not the expression. Each cell
+  is embedded by the one-hot encoding of its cell type in `.obs["cell_type"]`, so
+  that the mean of the cells of a sample is the fraction of its cells of each cell
+  type. It shows how much of a sample-level variable a change in cell type
+  composition alone explains.
+
+  It is only aggregated by the mean, and is not run on the pseudobulk input, which
+  has no cell types.
+references:
+  doi:
+    - 10.1038/s41467-021-27150-6
+links:
+  repository: https://github.com/openproblems-bio/task_spatial_foundation_models
+  documentation: https://github.com/openproblems-bio/task_spatial_foundation_models#readme
+
+info:
+  preferred_normalization: counts
+  # see `run_benchmark`: the aggregations this method's embedding is passed to, and
+  # whether it also runs on the pseudobulk input
+  aggregations: [mean]
+  pseudobulk: false
+
+resources:
+  - type: python_script
+    path: script.py
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [lowtime, lowmem, lowcpu]

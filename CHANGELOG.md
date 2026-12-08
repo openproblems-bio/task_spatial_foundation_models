@@ -21,3 +21,20 @@
     on every aggregation. A combination of a method and an aggregation is reported as a
     paramset of the method; only these runs and the metric runs are listed in
     `runs.yaml`.
+
+* Added the aggregations `max`, `gem` (generalized mean, p = 3, each dimension shifted
+  by its minimum over the cells of the dataset) and `cell_type_mean_proportions` (the
+  mean embedding of each cell type in a sample, then its cell type proportions).
+
+* Added baselines without a foundation model:
+  - `methods/cell_type_proportions`: the one-hot cell type of each cell, whose mean is
+    the cell type proportions of a sample.
+  - `data_processors/pseudobulk`: `run_benchmark` also runs every method on the
+    pseudobulk of each dataset (one profile per sample), reported as `pseudobulk`, so
+    that `pca` on it is a pseudobulk + PCA baseline. `--pseudobulk false` turns it off.
+
+* `run_benchmark`: a method can limit the aggregations of its embedding with
+  `info.aggregations`, and opt out of the pseudobulk input with `info.pseudobulk: false`.
+  The controls are only aggregated by the mean, as other aggregations can add
+  information of their own. A method with a single aggregation is reported without
+  it, e.g. `cell_type_proportions` instead of `cell_type_proportions` / `mean`.

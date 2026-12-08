@@ -1,0 +1,24 @@
+__merge__: ../../api/comp_aggregation.yaml
+
+name: max
+label: Max
+summary: "Each sample is represented by the largest value of each dimension over its cells."
+description: |
+  Each sample is represented by the maximum, per dimension, of the embeddings of its
+  cells. A single cell with an extreme value sets the value of that dimension, so a
+  rare cell state can stand out, but the representation also depends on the number
+  of cells: samples with more cells tend to have larger maxima.
+
+resources:
+  - type: python_script
+    path: script.py
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [lowtime, midmem, lowcpu]
