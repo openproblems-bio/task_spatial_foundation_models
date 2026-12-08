@@ -1,0 +1,58 @@
+__merge__: ../../api/comp_aggregation.yaml
+
+name: mofa
+label: MOFA
+summary: "Each sample is represented by its factors in a multicellular factor analysis (MOFA) of its cell types."
+description: |
+  As in multicellular factor analysis (MOFAcell), each cell type is one view of the
+  samples: the mean embedding of the cells of that cell type in each sample. MOFA
+  finds factors shared by the views, and the factors of a sample represent it. With
+  the `hvg_expression` method, whose embedding is the expression of the highly
+  variable genes, this is MOFAcell on pseudobulk expression.
+
+  A sample with fewer than `--min_cells` cells of a cell type has no value in that
+  view, which MOFA handles as missing. Only the cell types with a value for at least
+  `--min_samples_fraction` of the samples are used. If none is, all cells of a
+  sample make up a single view.
+references:
+  doi:
+    - 10.7554/eLife.93161
+    - 10.1186/s13059-020-02015-1
+links:
+  repository: https://github.com/bioFAM/mofapy2
+  documentation: https://biofam.github.io/MOFA2/
+
+arguments:
+  - name: "--n_factors"
+    type: integer
+    default: 10
+    description: Number of factors, lowered to the number of samples minus 1 if that is smaller.
+  - name: "--min_cells"
+    type: integer
+    default: 10
+    description: The minimum number of cells of a cell type in a sample for it to have a value in that view.
+  - name: "--min_samples_fraction"
+    type: double
+    default: 0.5
+    description: The fraction of the samples that must have a value in a view for the view to be used.
+  - name: "--seed"
+    type: integer
+    default: 0
+    description: A seed for MOFA.
+
+resources:
+  - type: python_script
+    path: script.py
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+    setup:
+      - type: python
+        packages: mofapy2==0.7.5
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [midtime, midmem, lowcpu]

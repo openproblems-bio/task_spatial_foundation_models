@@ -1,0 +1,84 @@
+__merge__: ../../api/comp_aggregation.yaml
+
+name: gloscope
+label: GloScope
+summary: "Each sample is represented by its position among the other samples, from the divergences between their cell distributions."
+description: |
+  GloScope estimates the distribution of the cells of each sample in a
+  low-dimensional space, and the divergence between the distributions of every pair
+  of samples. As this gives distances between samples rather than a vector per
+  sample, the samples are placed in a space that keeps their distances as well as
+  possible (classical multidimensional scaling, as in GloScope's own plots), and
+  their coordinates represent them.
+
+  GloScope is meant for a low-dimensional space, so the embedding is first reduced to
+  its first principal components (`--n_pcs`). The densities and divergences are
+  computed by the GloScope R package.
+references:
+  doi:
+    - 10.1101/2023.05.29.542786
+links:
+  repository: https://github.com/epurdom/GloScope
+  documentation: https://bioconductor.org/packages/GloScope
+
+arguments:
+  - name: "--n_pcs"
+    type: integer
+    default: 10
+    description: Number of principal components of the embedding that GloScope works on.
+  - name: "--dens"
+    type: string
+    choices: [auto, GMM, KNN]
+    default: auto
+    description: |
+      How the distribution of the cells of a sample is estimated, by a Gaussian mixture
+      model or by nearest neighbours. `auto` uses GloScope's default, the Gaussian
+      mixture model, if every sample has at least 500 cells, the minimum GloScope
+      recommends, and nearest neighbours otherwise, as the mixture model cannot be
+      fitted to small samples.
+  - name: "--dist_metric"
+    type: string
+    choices: [KL, JS]
+    default: KL
+    description: The divergence between two distributions, symmetrized Kullback-Leibler or Jensen-Shannon.
+  - name: "--k"
+    type: integer
+    default: 50
+    description: Number of nearest neighbours, for `--dens KNN`. Lowered to the number of cells of the smallest sample minus 1 if that is smaller.
+  - name: "--seed"
+    type: integer
+    default: 0
+    description: A seed for the density estimation and the Monte Carlo estimate of the divergences.
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: gloscope.R
+
+engines:
+  - type: docker
+    image: openproblems/base_r:1.0.0
+    setup:
+      # installing a Bioconductor package with the image's default package manager
+      # (bspm) upgrades R to a version that its preinstalled packages are not built
+      # for, so GloScope is installed from source, for the Bioconductor release of
+      # the image's R. Its GMM densities fail on R 4.5 in that release (2.0.1), which
+      # GloScope 2.1.2 fixes: that version replaces it, from GitHub.
+      - type: docker
+        run:
+          - Rscript -e 'options(warn = 2, Ncpus = 4); bspm::disable(); BiocManager::install("GloScope", version = "3.22", update = FALSE, ask = FALSE)'
+          - Rscript -e 'options(Ncpus = 4); bspm::disable(); if (!requireNamespace("remotes", quietly = TRUE)) install.packages("remotes"); remotes::install_github("epurdom/GloScope@458539a814210fafed1c5b0b800a06af9b3edcaf", upgrade = "never", dependencies = FALSE); stopifnot(packageVersion("GloScope") >= "2.1.2")'
+      # the Python of this image is too old to read zarr v3, so the script runs in a
+      # newer one, with the openproblems package of openproblems/base_python:1 for the
+      # component tests
+      - type: docker
+        run:
+          - pip install uv && uv venv /opt/venv --python 3.12 && uv pip install --python /opt/venv/bin/python anndata zarr numpy pandas scikit-learn "openproblems @ git+https://github.com/openproblems-bio/core@25ab9aba7ba9a5350b97fd256b8cb4f0732149f4#subdirectory=packages/python/openproblems"
+        env:
+          - PATH=/opt/venv/bin:$PATH
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [midtime, midmem, lowcpu]

@@ -1,0 +1,40 @@
+__merge__: ../../api/comp_method.yaml
+
+name: hvg_expression
+label: HVG expression
+summary: "A baseline without a model: each cell is embedded by its normalized expression of the most highly variable genes."
+description: |
+  A baseline that uses the expression itself as the embedding: the log-normalized
+  expression of the most highly variable genes, ranked by `.var["hvg_score"]`. With
+  the mean, a sample is represented by its average expression; with `mofa`, by a
+  multicellular factor analysis of its pseudobulk expression per cell type (MOFAcell);
+  and on the pseudobulk input, by its pseudobulk expression.
+references:
+  doi:
+    - 10.1186/s13059-017-1382-0
+links:
+  repository: https://github.com/openproblems-bio/task_spatial_foundation_models
+  documentation: https://github.com/openproblems-bio/task_spatial_foundation_models#readme
+
+info:
+  preferred_normalization: log_cp10k
+
+arguments:
+  - name: "--n_hvg"
+    type: integer
+    default: 2000
+    description: Number of highly variable genes to use, ranked by `.var["hvg_score"]`.
+
+resources:
+  - type: python_script
+    path: script.py
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [lowtime, midmem, lowcpu]
