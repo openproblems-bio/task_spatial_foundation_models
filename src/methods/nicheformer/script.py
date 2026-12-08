@@ -76,11 +76,23 @@ totals[totals == 0] = 1
 x = (sp.diags(1e4 / totals) @ x @ sp.diags(1 / tech_mean)).tocsr()
 x.eliminate_zeros()
 
-assay = ASSAYS[par["assay"]]
+# The assay of each cell from obs['assay'] (CELLxGENE labels, which Nicheformer's
+# assay tokens use); --assay for cells without one or with an assay Nicheformer
+# doesn't know
+fallback = ASSAYS[par["assay"]]
+if "assay" in adata.obs:
+    cell_assays = adata.obs["assay"].astype(str).to_numpy()
+    assay_tokens = np.array([ASSAYS.get(a, fallback) for a in cell_assays])
+    unknown = sorted({a for a in cell_assays if a not in ASSAYS})
+    if unknown:
+        print(f"Assays without a Nicheformer token, using '{par['assay']}': {unknown}", flush=True)
+else:
+    print(f"No obs['assay'], using '{par['assay']}' for all cells", flush=True)
+    assay_tokens = np.full(adata.n_obs, fallback)
 n_genes = CONTEXT_LENGTH - 3
 tokens = np.full((adata.n_obs, CONTEXT_LENGTH), PAD, dtype=np.int64)
 tokens[:, 0] = SPECIE_HUMAN
-tokens[:, 1] = assay
+tokens[:, 1] = assay_tokens
 tokens[:, 2] = MODALITY_DISSOCIATED
 for i in range(adata.n_obs):
     start, stop = x.indptr[i], x.indptr[i + 1]

@@ -67,7 +67,7 @@ print(">>> Preparing input", flush=True)
 # TranscriptFormer conditions on the CELLxGENE assay label; unseen labels map to
 # its 'unknown' token, but a missing column is an error.
 if "assay" in adata.obs:
-    assay = adata.obs["assay"].astype(str).fillna("unknown").to_numpy()
+    assay = adata.obs["assay"].astype(object).fillna("unknown").astype(str).to_numpy()
 else:
     assay = np.full(adata.n_obs, "unknown")
 tf_input = ad.AnnData(

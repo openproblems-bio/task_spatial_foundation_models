@@ -25,8 +25,8 @@ arguments:
   - name: --assay
     type: string
     description: |
-      Assay token to give every cell. The datasets don't record the assay, so
-      the generic 10x token is the default.
+      Assay token for cells whose obs['assay'] is missing or not one of
+      Nicheformer's assays. Otherwise each cell gets the token of its own assay.
     choices:
       - "10x transcription profiling"
       - "10x 3' transcription profiling"
