@@ -86,7 +86,6 @@ dataset with more samples is needed to check that the metrics work.
 ### To do
 
 * Authors, label, summary and description in `_viash.yaml`, and a thumbnail.
-* The test resources collection in `info.test_resources` of `_viash.yaml` (see step 3).
 * Datasets with a real sample-level label, and the matching `obs_sample`/`obs_label`
   for each of them in `scripts/create_resources/resources.sh`.
 * Foundation models as methods: the scFM components of `task_batch_integration`
