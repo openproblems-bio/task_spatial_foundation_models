@@ -44,7 +44,7 @@ info:
     - path: lamin://openproblems-bio/openproblems-staging/artifact/86dwEfcBOtqwT7jD0002
       dest: resources_test/common/combat/dataset.anndata.zarr
     # created by scripts/create_test_resources/combat.py --upload
-    - path: lamin://openproblems-bio/openproblems-staging/collection/VJpxhx6zo70n04B00000
+    - path: lamin://openproblems-bio/openproblems-staging/collection/VJpxhx6zo70n04B00001
       dest: resources_test/task_spatial_foundation_models/combat
       strip_prefix: resources_test/task_spatial_foundation_models/combat/
 

@@ -114,7 +114,7 @@ viash_run(
 
 # run one metric
 viash_run(
-  "metrics/loo_accuracy",
+  "metrics/balanced_accuracy",
   input_solution=output_dir / "solution.anndata.zarr",
   input_aggregated=output_dir / "aggregated.anndata.zarr",
   output=output_dir / "score.json",
