@@ -1,0 +1,96 @@
+# Foundation model sample representations
+
+An [OpenProblems](https://openproblems.bio) task, created from
+[`task_template`](https://github.com/openproblems-bio/task_template): how well do
+sample-level representations, built by aggregating the cell embeddings of single-cell
+foundation models, capture clinical variables such as tumor grade?
+
+> [!NOTE]
+> `scripts/create_readme.sh` overwrites this README with one generated from the configs,
+> once the task is ready for it.
+
+## The pipeline
+
+```
+common dataset
+  -> data_processors/process_dataset   dataset.anndata.zarr  (cells, with .obs["sample_id"])
+                                        solution.anndata.zarr (one row per sample, .obs["label"])
+  -> methods/*, control_methods/*      embedding.anndata.zarr  (.obsm["X_emb"], one row per cell)
+  -> aggregations/*                    aggregated.anndata.zarr (.obsm["X_emb"], one row per sample)
+  -> metrics/*                         score.json
+```
+
+| step | components |
+|---|---|
+| data processor | `process_dataset`: the sample of each cell is `--obs_sample` (default `batch`). The label of each sample is `--obs_label`, which must be the same for every cell of a sample. Only with `--random_label`, the samples are instead split at random into two groups (`random_split`), as a placeholder for testing the pipeline; without either, it fails. |
+| methods | `pca`: PCA of the normalized expression of the 2000 most highly variable genes. |
+| control methods | `random_embedding` (negative): random numbers. `true_label_embedding` (positive): the one-hot encoding of the label of each cell's sample. |
+| aggregations | `mean`: the mean embedding of the cells of each sample. |
+| metrics | `loo_accuracy`: leave-one-sample-out accuracy of a logistic regression on the standardized sample representations. |
+
+The file formats are in `src/api/file_*.yaml` and the interfaces of the component types
+in `src/api/comp_*.yaml`. Aggregations are a component type of their own
+(`comp_aggregation.yaml`, namespace `aggregations`), which `run_benchmark` runs on the
+output of every method, the way `task_batch_integration` runs `process_integration`.
+
+### How results are reported
+
+The OpenProblems reporting makes one row per method and paramset. Here, a result is a
+combination of a method and an aggregation, so `run_benchmark` reports the aggregation as
+the paramset: `paramset_name` is the aggregation (`mean`), preceded by the method's own
+paramset if it has one (`<paramset>.mean`). `runs.yaml` lists only the aggregation runs
+(as results) and the metric runs; the method runs are not listed. A method that fails
+shows up as failed results, one per aggregation, with the exit code and error of the
+method. Use `--store_steps method` to keep the cell embeddings.
+
+## Getting started
+
+```bash
+# 1. get the common resources, a submodule
+git submodule update --init
+
+# 2. log in to LaminDB (lamin.ai account), and connect once to the instance in .lamin/
+uv run --with lamindb==2.12.2 lamin login
+uv run --with lamindb==2.12.2 lamin connect openproblems-bio/openproblems-staging
+
+# 2b. download the common test dataset. scripts/sync_resources.sh should do this, but
+#     cannot download from LaminDB yet (reported to the maintainers); until then:
+uv run --no-project --python 3.12 --with lamindb==2.12.2 python -c "import lamindb as ln, shutil; shutil.copytree(ln.Artifact.get('NcNUHGCs1hm3sYJ70005').cache(), 'resources_test/common/cxg_mouse_pancreas_atlas/dataset.anndata.zarr', dirs_exist_ok=True)"
+
+# 3. create the test resources of this task, from the common test dataset
+#    (add --upload to store them in LaminDB, then pin the collection in _viash.yaml)
+uv run scripts/create_test_resources/cxg_mouse_pancreas_atlas.py
+
+# 4. test the components, build the containers and run the benchmark on the test data
+scripts/project/test_all_components.sh
+scripts/project/build_all_docker_containers.sh
+scripts/run_benchmark/run_test_local.sh
+```
+
+## Status
+
+Runs end to end on the common test dataset (checked on 2026-12-08): `viash ns test`
+passes for every component, and so do the `process_datasets` and `run_benchmark`
+workflows, including the report.
+
+`scripts/sync_resources.sh` cannot download the test resources from LaminDB yet (see
+step 2b). On Apple Silicon, set `DOCKER_DEFAULT_PLATFORM=linux/amd64`, as the base images
+are amd64 only. With Nextflow 25.10 or later, set `NXF_SYNTAX_PARSER=v1`, as the stricter
+config parser rejects the `nextflow.config` that Viash 0.9.7 generates.
+
+The common test dataset has only 3 donors, so 3 samples, and a random placeholder label:
+the test scores are noise. Even `true_label_embedding` scores 0.67 instead of 1, as the
+label with a single sample cannot be predicted when that sample is held out. A test
+dataset with more samples is needed to check that the metrics work.
+
+### To do
+
+* Authors, label, summary and description in `_viash.yaml`, and a thumbnail.
+* The test resources collection in `info.test_resources` of `_viash.yaml` (see step 3).
+* Datasets with a real sample-level label, and the matching `obs_sample`/`obs_label`
+  for each of them in `scripts/create_resources/resources.sh`.
+* Foundation models as methods: the scFM components of `task_batch_integration`
+  (`src/methods/scgpt_zeroshot`, `geneformer`, `uce`, `scprint`, `scimilarity`, `cellplm`)
+  read h5ad and write `.obsm["X_emb"]`; here they need to read `dataset.anndata.zarr` and
+  write `embedding.anndata.zarr`. They also need `.var["feature_id"]`/`["feature_name"]`,
+  which the dataset passes on when the common dataset has them.

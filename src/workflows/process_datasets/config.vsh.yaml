@@ -1,0 +1,51 @@
+name: process_datasets
+namespace: workflows
+
+argument_groups:
+  - name: Inputs
+    arguments:
+      - name: "--input"
+        __merge__: /src/api/file_common_dataset.yaml
+        required: true
+        direction: input
+  - name: Sample labels
+    description: |
+      Unlike cell types, the sample-level variable to evaluate differs between datasets,
+      so it is set per dataset and passed on to `data_processors/process_dataset`.
+    arguments:
+      - name: "--obs_sample"
+        type: string
+        description: "Which .obs column holds the sample each cell belongs to."
+        default: "batch"
+      - name: "--obs_label"
+        type: string
+        description: "Which .obs column holds the sample-level label. Either this or `--random_label` is required."
+        required: false
+      - name: "--random_label"
+        type: boolean
+        description: "Use a random placeholder label instead, only for testing the pipeline."
+        default: false
+  - name: Outputs
+    arguments:
+      - name: "--output_dataset"
+        __merge__: /src/api/file_dataset.yaml
+        required: true
+        direction: output
+      - name: "--output_solution"
+        __merge__: /src/api/file_solution.yaml
+        required: true
+        direction: output
+
+resources:
+  - type: nextflow_script
+    path: main.nf
+    entrypoint: run_wf
+  - path: /common/nextflow_helpers/helper.nf
+
+dependencies:
+  - name: validation/check_dataset_with_schema
+    repository: openproblems
+  - name: data_processors/process_dataset
+
+runners:
+  - type: nextflow

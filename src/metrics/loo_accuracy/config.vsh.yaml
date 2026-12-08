@@ -1,0 +1,37 @@
+__merge__: ../../api/comp_metric.yaml
+
+name: loo_accuracy
+
+info:
+  metrics:
+    - name: loo_accuracy
+      label: Leave-one-out accuracy
+      summary: "The fraction of samples whose label is predicted correctly by a classifier trained on the other samples."
+      description: |
+        Each sample is held out in turn. A logistic regression is trained on the
+        standardized representations of the other samples and predicts the label of
+        the held-out sample. The score is the fraction of samples whose label is
+        predicted correctly. If the other samples all have the same label, that
+        label is predicted.
+      references:
+        doi: 10.48550/arXiv.2008.05756
+      min: 0
+      max: 1
+      maximize: true
+
+resources:
+  - type: python_script
+    path: script.py
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+    setup:
+      - type: python
+        packages: scikit-learn
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [lowtime, lowmem, lowcpu]

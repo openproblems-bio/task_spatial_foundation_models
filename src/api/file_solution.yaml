@@ -1,0 +1,55 @@
+type: file
+example: "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/solution.anndata.zarr"
+label: "Solution"
+summary: "The sample-level labels: one row per sample, which only the metrics and control methods see."
+info:
+  format:
+    type: anndata_zarr
+    obs:
+      - type: string
+        name: label
+        description: |
+          The sample-level variable to capture, e.g. the grade of a tumor. The rows
+          are the samples, named as in `.obs["sample_id"]` of the dataset.
+        required: true
+    uns:
+      - type: string
+        name: label_name
+        description: |
+          What `.obs["label"]` holds: the name of the column of the common dataset it
+          was taken from, or `random_split` for a placeholder label that splits the
+          samples at random into two groups.
+        required: true
+      - type: string
+        name: dataset_id
+        description: "A unique identifier for the dataset"
+        required: true
+      - name: dataset_name
+        type: string
+        description: Nicely formatted name.
+        required: true
+      - type: string
+        name: dataset_url
+        description: Link to the original source of the dataset.
+        required: false
+      - name: dataset_reference
+        type: string
+        description: Bibtex reference of the paper in which the dataset was published.
+        required: false
+        multiple: true
+      - name: dataset_summary
+        type: string
+        description: Short description of the dataset.
+        required: true
+      - name: dataset_description
+        type: string
+        description: Long description of the dataset.
+        required: true
+      - name: dataset_organism
+        type: string
+        description: The organism of the sample in the dataset.
+        required: false
+      - type: string
+        name: normalization_id
+        description: "Which normalization was used"
+        required: true

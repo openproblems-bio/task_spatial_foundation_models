@@ -1,0 +1,29 @@
+type: file
+example: "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/aggregated.anndata.zarr"
+label: "Sample representation"
+summary: "One vector per sample, as output by an aggregation of a cell embedding."
+info:
+  format:
+    type: anndata_zarr
+    obsm:
+      - type: double
+        name: X_emb
+        description: The representation of each sample. The rows are the samples, named as in `.obs["sample_id"]` of the dataset.
+        required: true
+    uns:
+      - type: string
+        name: dataset_id
+        description: "A unique identifier for the dataset"
+        required: true
+      - type: string
+        name: normalization_id
+        description: "Which normalization was used"
+        required: true
+      - type: string
+        name: method_id
+        description: "A unique identifier for the method that embedded the cells"
+        required: true
+      - type: string
+        name: aggregation_id
+        description: "A unique identifier for the aggregation"
+        required: true

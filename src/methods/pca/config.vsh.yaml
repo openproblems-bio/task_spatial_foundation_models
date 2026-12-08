@@ -1,0 +1,42 @@
+__merge__: ../../api/comp_method.yaml
+
+name: pca
+label: PCA
+summary: "Principal component analysis of the normalized expression of the most highly variable genes."
+description: |
+  A baseline embedding without a foundation model: each cell is embedded by the
+  principal components of the log-normalized expression of the most highly variable
+  genes, as computed by scanpy.
+references:
+  doi:
+    - 10.1080/14786440109462720
+links:
+  repository: https://github.com/scverse/scanpy
+  documentation: https://scanpy.readthedocs.io/en/stable/generated/scanpy.pp.pca.html
+
+info:
+  preferred_normalization: log_cp10k
+
+arguments:
+  - name: "--n_comps"
+    type: integer
+    default: 50
+    description: Number of principal components.
+  - name: "--n_hvg"
+    type: integer
+    default: 2000
+    description: Number of highly variable genes to use, ranked by `.var["hvg_score"]`.
+
+resources:
+  - type: python_script
+    path: script.py
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [midtime, midmem, lowcpu]

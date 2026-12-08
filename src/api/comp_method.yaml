@@ -1,0 +1,26 @@
+namespace: "methods"
+info:
+  type: method
+  type_info:
+    label: Method
+    summary: A method that embeds each cell.
+    description: |
+      A method that embeds each cell of the dataset, for example a single-cell
+      foundation model. The cell embeddings are then aggregated into one vector per
+      sample by each of the aggregations.
+arguments:
+  - name: --input
+    __merge__: file_dataset.yaml
+    required: true
+    direction: input
+  - name: --output
+    __merge__: file_embedding.yaml
+    required: true
+    direction: output
+test_resources:
+  - type: python_script
+    path: /common/component_tests/run_and_check_output.py
+  - type: python_script
+    path: /common/component_tests/check_config.py
+  - path: /resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas
+    dest: resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas
