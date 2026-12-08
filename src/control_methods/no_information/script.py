@@ -8,19 +8,17 @@ par = {
   "input_solution": "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/solution.anndata.zarr",
   "output": "output.anndata.zarr",
   "n_dims": 50,
-  "seed": 0,
 }
 meta = {
-  "name": "random_embedding",
+  "name": "no_information",
 }
 ## VIASH END
 
 print(">> Read input", flush=True)
 adata = ad.read_zarr(par["input"])
 
-print(f">> Draw a random {par['n_dims']}-dimensional embedding", flush=True)
-rng = np.random.default_rng(par["seed"])
-embedding = rng.standard_normal((adata.n_obs, par["n_dims"]))
+print(f">> Embed every cell by the same {par['n_dims']}-dimensional vector of zeros", flush=True)
+embedding = np.zeros((adata.n_obs, par["n_dims"]))
 
 print(">> Write output", flush=True)
 output = ad.AnnData(
