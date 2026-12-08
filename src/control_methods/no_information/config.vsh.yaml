@@ -1,0 +1,33 @@
+__merge__: ../../api/comp_control_method.yaml
+
+name: no_information
+label: No information
+summary: "A negative control: every cell gets the same vector, so the samples cannot be told apart."
+description: |
+  A negative control, where every cell is embedded by the same vector of zeros. The
+  sample representations made from it are all the same, so they carry no information
+  about the samples, and its scores are those of guessing without information. Unlike
+  a random embedding, it does not pass on how many cells a sample has.
+
+info:
+  preferred_normalization: counts
+
+arguments:
+  - name: "--n_dims"
+    type: integer
+    default: 50
+    description: Number of dimensions of the embedding.
+
+resources:
+  - type: python_script
+    path: script.py
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [lowtime, lowmem, lowcpu]
