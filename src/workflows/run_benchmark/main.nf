@@ -12,7 +12,8 @@ methods = [
   no_information,
   true_label_embedding,
   pca,
-  cell_type_proportions
+  cell_type_proportions,
+  hvg_expression
 ]
 
 // construct list of aggregations, each of which is run on the output of every method
@@ -20,7 +21,9 @@ aggregations = [
   mean,
   max,
   gem,
-  cell_type_mean_proportions
+  cell_type_mean_proportions,
+  gloscope,
+  mofa
 ]
 
 // construct list of metrics

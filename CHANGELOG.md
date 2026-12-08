@@ -38,3 +38,10 @@
   The controls are only aggregated by the mean, as other aggregations can add
   information of their own. A method with a single aggregation is reported without
   it, e.g. `cell_type_proportions` instead of `cell_type_proportions` / `mean`.
+
+* Added the aggregations `gloscope` (the GloScope divergences between the cell
+  distributions of the samples, on the first principal components of the embedding,
+  placed by multidimensional scaling) and `mofa` (multicellular factor analysis, with
+  the mean embedding of each cell type as a view), and the baseline method
+  `hvg_expression` (the normalized expression of the most highly variable genes), so
+  that `hvg_expression` / `mofa` is MOFAcell.
