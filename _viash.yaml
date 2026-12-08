@@ -35,6 +35,14 @@ info:
     - path: lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0000
       dest: resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas
       strip_prefix: resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/
+    # COMBAT blood atlas with a real sample-level label (16 samples, 2 per label), created by
+    # scripts/create_resources/cellxgene_source_h5ad.py --ids combat --samples_per_label 2 --n_cells_per_sample 100
+    - path: lamin://openproblems-bio/openproblems-staging/artifact/86dwEfcBOtqwT7jD0002
+      dest: resources_test/common/combat/dataset.anndata.zarr
+    # created by scripts/create_test_resources/combat.py --upload
+    - path: lamin://openproblems-bio/openproblems-staging/collection/VJpxhx6zo70n04B00000
+      dest: resources_test/task_spatial_foundation_models/combat
+      strip_prefix: resources_test/task_spatial_foundation_models/combat/
 # TODO: add the authors of the task.
 authors:
   - name: TODO
