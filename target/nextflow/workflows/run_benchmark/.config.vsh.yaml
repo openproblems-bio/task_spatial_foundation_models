@@ -155,8 +155,11 @@ argument_groups:
       \ and where its output is stored (see `--store_steps`)\n\nA result is one combination\
       \ of a method and an aggregation: its\n`paramset_name` is the name of the aggregation,\
       \ preceded by the name of the\nmethod's parameter set if it has one (`<paramset_name>.<aggregation_id>`).\n\
-      The runs of the methods themselves are not listed in `runs.yaml`: a method\n\
-      that failed shows up as failed runs of its aggregations.\n"
+      A method run on the pseudobulk input (see `--pseudobulk`) is reported as\n`pseudobulk`\
+      \ instead of an aggregation, and a method with a single\naggregation in `info.aggregations`,\
+      \ such as a control, without one.\nThe runs of the methods themselves are not\
+      \ listed in `runs.yaml`: a method\nthat failed shows up as failed runs of its\
+      \ aggregations.\n"
     info: null
     default:
     - "results"
@@ -203,6 +206,21 @@ argument_groups:
     - "metric"
     direction: "input"
     multiple: true
+    multiple_sep: ";"
+- name: "Pseudobulk"
+  arguments:
+  - type: "boolean"
+    name: "--pseudobulk"
+    description: "Also run every method on the pseudobulk version of each dataset\
+      \ (one profile\nper sample, the sum of the counts of its cells), made by\n`data_processors/pseudobulk`.\
+      \ As each sample is then a single profile, only\nthe mean is taken as its aggregation.\
+      \ The controls, and methods with\n`info.pseudobulk: false`, are not run on it.\n"
+    info: null
+    default:
+    - true
+    required: false
+    direction: "input"
+    multiple: false
     multiple_sep: ";"
 - name: "Method filtering"
   description: "Use these arguments to filter methods by name. By default, all methods\
@@ -320,6 +338,9 @@ dependencies:
     type: "github"
     repo: "openproblems-bio/openproblems"
     tag: "build/main"
+- name: "data_processors/pseudobulk"
+  repository:
+    type: "local"
 - name: "control_methods/no_information"
   repository:
     type: "local"
@@ -329,7 +350,19 @@ dependencies:
 - name: "methods/pca"
   repository:
     type: "local"
+- name: "methods/cell_type_proportions"
+  repository:
+    type: "local"
 - name: "aggregations/mean"
+  repository:
+    type: "local"
+- name: "aggregations/max"
+  repository:
+    type: "local"
+- name: "aggregations/gem"
+  repository:
+    type: "local"
+- name: "aggregations/cell_type_mean_proportions"
   repository:
     type: "local"
 - name: "metrics/balanced_accuracy"
@@ -375,15 +408,20 @@ build_info:
   output: "target/nextflow/workflows/run_benchmark"
   executable: "target/nextflow/workflows/run_benchmark/main.nf"
   viash_version: "0.9.7"
-  git_commit: "4748fc535f0bca9c76856242d40eb7bc4b15bbd1"
+  git_commit: "8f913a859494cbf40e72744804d43226c036d022"
   git_remote: "https://github.com/openproblems-bio/task_spatial_foundation_models"
   dependencies:
   - "target/dependencies/github/openproblems-bio/openproblems/build/main/nextflow/utils/extract_uns_metadata"
   - "target/dependencies/github/openproblems-bio/openproblems/build/main/nextflow/reporting/process_task_results"
+  - "target/nextflow/data_processors/pseudobulk"
   - "target/nextflow/control_methods/no_information"
   - "target/nextflow/control_methods/true_label_embedding"
   - "target/nextflow/methods/pca"
+  - "target/nextflow/methods/cell_type_proportions"
   - "target/nextflow/aggregations/mean"
+  - "target/nextflow/aggregations/max"
+  - "target/nextflow/aggregations/gem"
+  - "target/nextflow/aggregations/cell_type_mean_proportions"
   - "target/nextflow/metrics/balanced_accuracy"
 package_config:
   name: "task_spatial_foundation_models"

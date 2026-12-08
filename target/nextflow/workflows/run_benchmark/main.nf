@@ -3241,7 +3241,7 @@ meta = [
         {
           "type" : "file",
           "name" : "--output_results",
-          "description" : "A directory containing the results of the benchmark:\n\n  * `score_uns.yaml`: the scores of each combination of method and aggregation\n  * `dataset_uns.yaml`: the metadata of the datasets\n  * `method_configs.yaml`: the configs of the methods\n  * `metric_configs.yaml`: the configs of the metrics\n  * `task_info.yaml`: the task info\n  * `runs.yaml`: every run of an aggregation or metric that was attempted, with what it is, whether it succeeded, the resources it used and where its output is stored (see `--store_steps`)\n\nA result is one combination of a method and an aggregation: its\n`paramset_name` is the name of the aggregation, preceded by the name of the\nmethod's parameter set if it has one (`<paramset_name>.<aggregation_id>`).\nThe runs of the methods themselves are not listed in `runs.yaml`: a method\nthat failed shows up as failed runs of its aggregations.\n",
+          "description" : "A directory containing the results of the benchmark:\n\n  * `score_uns.yaml`: the scores of each combination of method and aggregation\n  * `dataset_uns.yaml`: the metadata of the datasets\n  * `method_configs.yaml`: the configs of the methods\n  * `metric_configs.yaml`: the configs of the metrics\n  * `task_info.yaml`: the task info\n  * `runs.yaml`: every run of an aggregation or metric that was attempted, with what it is, whether it succeeded, the resources it used and where its output is stored (see `--store_steps`)\n\nA result is one combination of a method and an aggregation: its\n`paramset_name` is the name of the aggregation, preceded by the name of the\nmethod's parameter set if it has one (`<paramset_name>.<aggregation_id>`).\nA method run on the pseudobulk input (see `--pseudobulk`) is reported as\n`pseudobulk` instead of an aggregation, and a method with a single\naggregation in `info.aggregations`, such as a control, without one.\nThe runs of the methods themselves are not listed in `runs.yaml`: a method\nthat failed shows up as failed runs of its aggregations.\n",
           "default" : [
             "results"
           ],
@@ -3287,6 +3287,23 @@ meta = [
           ],
           "direction" : "input",
           "multiple" : true,
+          "multiple_sep" : ";"
+        }
+      ]
+    },
+    {
+      "name" : "Pseudobulk",
+      "arguments" : [
+        {
+          "type" : "boolean",
+          "name" : "--pseudobulk",
+          "description" : "Also run every method on the pseudobulk version of each dataset (one profile\nper sample, the sum of the counts of its cells), made by\n`data_processors/pseudobulk`. As each sample is then a single profile, only\nthe mean is taken as its aggregation. The controls, and methods with\n`info.pseudobulk: false`, are not run on it.\n",
+          "default" : [
+            true
+          ],
+          "required" : false,
+          "direction" : "input",
+          "multiple" : false,
           "multiple_sep" : ";"
         }
       ]
@@ -3414,6 +3431,12 @@ meta = [
       }
     },
     {
+      "name" : "data_processors/pseudobulk",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
       "name" : "control_methods/no_information",
       "repository" : {
         "type" : "local"
@@ -3432,7 +3455,31 @@ meta = [
       }
     },
     {
+      "name" : "methods/cell_type_proportions",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
       "name" : "aggregations/mean",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
+      "name" : "aggregations/max",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
+      "name" : "aggregations/gem",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
+      "name" : "aggregations/cell_type_mean_proportions",
       "repository" : {
         "type" : "local"
       }
@@ -3500,7 +3547,7 @@ meta = [
     "engine" : "native",
     "output" : "target/nextflow/workflows/run_benchmark",
     "viash_version" : "0.9.7",
-    "git_commit" : "4748fc535f0bca9c76856242d40eb7bc4b15bbd1",
+    "git_commit" : "8f913a859494cbf40e72744804d43226c036d022",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_foundation_models"
   },
   "package_config" : {
@@ -3581,10 +3628,15 @@ meta = [
 meta["root_dir"] = getRootDir()
 include { extract_uns_metadata } from "${meta.root_dir}/dependencies/github/openproblems-bio/openproblems/build/main/nextflow/utils/extract_uns_metadata/main.nf"
 include { process_task_results } from "${meta.root_dir}/dependencies/github/openproblems-bio/openproblems/build/main/nextflow/reporting/process_task_results/main.nf"
+include { pseudobulk } from "${meta.resources_dir}/../../../nextflow/data_processors/pseudobulk/main.nf"
 include { no_information } from "${meta.resources_dir}/../../../nextflow/control_methods/no_information/main.nf"
 include { true_label_embedding } from "${meta.resources_dir}/../../../nextflow/control_methods/true_label_embedding/main.nf"
 include { pca } from "${meta.resources_dir}/../../../nextflow/methods/pca/main.nf"
+include { cell_type_proportions } from "${meta.resources_dir}/../../../nextflow/methods/cell_type_proportions/main.nf"
 include { mean } from "${meta.resources_dir}/../../../nextflow/aggregations/mean/main.nf"
+include { max } from "${meta.resources_dir}/../../../nextflow/aggregations/max/main.nf"
+include { gem } from "${meta.resources_dir}/../../../nextflow/aggregations/gem/main.nf"
+include { cell_type_mean_proportions } from "${meta.resources_dir}/../../../nextflow/aggregations/cell_type_mean_proportions/main.nf"
 include { balanced_accuracy } from "${meta.resources_dir}/../../../nextflow/metrics/balanced_accuracy/main.nf"
 
 // inner workflow
@@ -3602,12 +3654,16 @@ workflow auto {
 methods = [
   no_information,
   true_label_embedding,
-  pca
+  pca,
+  cell_type_proportions
 ]
 
 // construct list of aggregations, each of which is run on the output of every method
 aggregations = [
-  mean
+  mean,
+  max,
+  gem,
+  cell_type_mean_proportions
 ]
 
 // construct list of metrics
@@ -3638,19 +3694,31 @@ method_filter = { id, state, comp ->
     state.methods_include,
     state.methods_exclude
   )
+  // the pseudobulk input is for methods only, not for the controls, and not for
+  // methods that opt out with `info.pseudobulk: false`
+  def input_check = state.input_type != "pseudobulk" ||
+    (comp.config.info.type == "method" && comp.config.info.pseudobulk != false)
 
-  norm_check && paramset_check && method_check
+  norm_check && paramset_check && method_check && input_check
 }
 
 // which aggregations are run on a cell embedding: the ones the user asked for
 aggregation_filter = { id, state, comp ->
-  checkItemAllowed(
+  // a sample of the pseudobulk input is a single profile, for which every
+  // aggregation gives the same: only its mean is taken
+  def input_check = state.input_type != "pseudobulk" || comp.config.name == "mean"
+  // a method can list the aggregations that make sense for its embedding, in
+  // `info.aggregations`
+  def method_check = !state.method_aggregations || comp.config.name in state.method_aggregations
+  def allowed = checkItemAllowed(
     comp.config.name,
     state.aggregations_include,
     state.aggregations_exclude,
     "aggregations_include",
     "aggregations_exclude"
   )
+
+  input_check && method_check && allowed
 }
 
 // which metrics are run on a sample representation: the ones the user asked for
@@ -3665,9 +3733,10 @@ metric_filter = { id, state, comp ->
 }
 
 // the id of a run is the chain of steps that led to it:
-// <dataset_id>/<method_id>/<paramset_name>/<aggregation_id>/<metric_id>
+// <dataset_id>/<method_id>/<paramset_name>[/pseudobulk]/<aggregation_id>/<metric_id>
 method_run_id = { id, state, comp ->
-  id + "/" + comp.config.name + "/" + (state.paramset_name ?: "default")
+  id + "/" + comp.config.name + "/" + (state.paramset_name ?: "default") +
+    (state.input_type == "pseudobulk" ? "/pseudobulk" : "")
 }
 aggregation_run_id = { id, state, comp ->
   id + "/" + comp.config.name
@@ -3680,11 +3749,26 @@ metric_run_id = { id, state, comp ->
 // makes one row per method and paramset, so the aggregation is reported as the
 // paramset of the result: its name, preceded by the name of the method's
 // paramset if it has one, and its id added to the method's paramset arguments.
-String resultParamsetName(String methodParamsetName, String aggregationId) {
-  methodParamsetName ? methodParamsetName + "." + aggregationId : aggregationId
+// a method run on the pseudobulk input is reported as `pseudobulk` instead, as
+// its only aggregation is the mean of the single profile of each sample. a method
+// with a single aggregation in `info.aggregations`, such as a control or a
+// baseline, is reported without it, as it has no choice of aggregation.
+boolean hasSingleAggregation(String inputType, List methodAggregations) {
+  inputType != "pseudobulk" && methodAggregations?.size() == 1
 }
-Map resultParamset(Map methodParamset, String aggregationId) {
-  (methodParamset ?: [:]) + [aggregation: aggregationId]
+String resultParamsetName(String methodParamsetName, String aggregationId, String inputType, List methodAggregations) {
+  if (hasSingleAggregation(inputType, methodAggregations)) {
+    return methodParamsetName
+  }
+  def name = inputType == "pseudobulk" ? "pseudobulk" : aggregationId
+  methodParamsetName ? methodParamsetName + "." + name : name
+}
+Map resultParamset(Map methodParamset, String aggregationId, String inputType, List methodAggregations) {
+  if (hasSingleAggregation(inputType, methodAggregations)) {
+    return methodParamset
+  }
+  def paramset = (methodParamset ?: [:]) + [aggregation: aggregationId]
+  inputType == "pseudobulk" ? paramset + [input: "pseudobulk"] : paramset
 }
 
 // the runs of a step that will be attempted: one per component that passes the
@@ -3716,8 +3800,10 @@ def attemptedRuns(ch, String step, List components, Closure filter, Closure run_
           normalization_id: state.dataset_uns.normalization_id,
           method_id: state.method_id,
           aggregation_id: aggregation_id,
-          paramset_name: resultParamsetName(state.paramset_name, aggregation_id),
-          paramset: resultParamset(state.paramset, aggregation_id),
+          // what the method embedded: `cells`, or `pseudobulk` (one profile per sample)
+          input: state.input_type,
+          paramset_name: resultParamsetName(state.paramset_name, aggregation_id, state.input_type, state.method_aggregations),
+          paramset: resultParamset(state.paramset, aggregation_id, state.input_type, state.method_aggregations),
           method_paramset_name: state.paramset_name,
           metric_component: step == "metric" ? comp.config.name : null,
           component_uid: component_uids[comp.config.namespace + "/" + comp.config.name],
@@ -3779,6 +3865,13 @@ workflow run_wf {
    *********************************************/
   paramset_ch = dataset_ch
 
+    // make the pseudobulk version of the dataset: one profile per sample
+    | pseudobulk.run(
+      runIf: { id, state -> state.pseudobulk },
+      fromState: [input: "input_dataset"],
+      toState: [pseudobulk_dataset: "output"]
+    )
+
     // expand the channel so parameterised methods run once per paramset.
     // the paramsets are read from the --paramsets file if provided, and
     // default to the method components' info.variants.
@@ -3789,9 +3882,19 @@ workflow run_wf {
       expandParamsets(id, state, method_paramsets)
     }
 
+    // and once per input: the cells of the dataset, and its pseudobulk
+    | flatMap { id, state ->
+      def inputs = [[input_type: "cells", method_input: state.input_dataset]]
+      if (state.pseudobulk_dataset) {
+        inputs << [input_type: "pseudobulk", method_input: state.pseudobulk_dataset]
+      }
+      inputs.collect{ input -> [id, state + input] }
+    }
+
   method_ch = paramset_ch
 
-    // run all methods: each embeds the cells of the dataset
+    // run all methods: each embeds the cells of the dataset, or the profiles of
+    // its pseudobulk
     | runEach(
       components: methods,
       filter: method_filter,
@@ -3801,7 +3904,7 @@ workflow run_wf {
       // along with the paramset arguments (if any)
       fromState: { id, state, comp ->
         def new_args = [
-          input: state.input_dataset
+          input: state.method_input
         ]
         if (comp.config.info.type == "control_method") {
           new_args.input_solution = state.input_solution
@@ -3814,7 +3917,8 @@ workflow run_wf {
         state + [
           method_id: comp.config.name,
           method_run_id: id,
-          method_output: output.output
+          method_output: output.output,
+          method_aggregations: comp.config.info.aggregations
         ]
       }
     )
@@ -3829,7 +3933,7 @@ workflow run_wf {
       id: aggregation_run_id,
 
       fromState: [
-        input_dataset: "input_dataset",
+        input_dataset: "method_input",
         input_embedding: "method_output"
       ],
       toState: { id, output, state, comp ->
@@ -3867,8 +3971,8 @@ workflow run_wf {
   scored_ch = metric_ch
     | map{ id, state ->
       def score_uns = readJson(state.metric_output) + [
-        paramset_name: resultParamsetName(state.paramset_name, state.aggregation_id),
-        paramset: resultParamset(state.paramset, state.aggregation_id),
+        paramset_name: resultParamsetName(state.paramset_name, state.aggregation_id, state.input_type, state.method_aggregations),
+        paramset: resultParamset(state.paramset, state.aggregation_id, state.input_type, state.method_aggregations),
         metric_component: state.metric_id,
         metric_run_id: id,
         run_ids: [state.aggregation_run_id]
@@ -3892,7 +3996,11 @@ workflow run_wf {
         .findAll{ comp -> method_filter(id, state, comp) }
         .collect{ comp ->
           def new_id = method_run_id(id, state, comp)
-          [new_id, state + [method_id: comp.config.name, method_run_id: new_id]]
+          [new_id, state + [
+            method_id: comp.config.name,
+            method_run_id: new_id,
+            method_aggregations: comp.config.info.aggregations
+          ]]
         }
     }
 

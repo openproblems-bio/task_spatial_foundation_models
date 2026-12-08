@@ -12,6 +12,10 @@ description: |
 
 info:
   preferred_normalization: counts
+  # a control marks one end of the scale of the scores, which needs one aggregation
+  # only. Other aggregations can add information of their own, such as the cell type
+  # proportions, and would move the control away from that end.
+  aggregations: [mean]
 
 resources:
   - type: python_script

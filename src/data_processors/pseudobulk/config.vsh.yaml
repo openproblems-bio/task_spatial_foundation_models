@@ -1,0 +1,43 @@
+name: pseudobulk
+namespace: data_processors
+label: Pseudobulk
+summary: "Sums the counts of the cells of each sample into one profile per sample."
+description: |
+  Turns a dataset into its pseudobulk version, with the same format: one profile per
+  sample, the sum of the counts of the cells of that sample, normalized to log CP10k.
+  `run_benchmark` runs every method on it as well, as a second input next to the
+  cells, so that e.g. PCA on it gives a pseudobulk + PCA baseline. As each sample is
+  a single profile, its embedding is already the representation of the sample.
+
+  The genes and their `.var` columns, such as the highly variable genes, are those of
+  the dataset. `.obs["cell_type"]` is `pseudobulk` for every profile.
+
+arguments:
+  - name: "--input"
+    __merge__: /src/api/file_dataset.yaml
+    required: true
+    direction: input
+  - name: "--output"
+    __merge__: /src/api/file_dataset.yaml
+    required: true
+    direction: output
+
+resources:
+  - type: python_script
+    path: script.py
+
+test_resources:
+  - type: python_script
+    path: /common/component_tests/run_and_check_output.py
+  - path: /resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas
+    dest: resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [lowtime, midmem, lowcpu]

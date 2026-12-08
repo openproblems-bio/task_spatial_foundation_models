@@ -3501,7 +3501,7 @@ meta = [
     "engine" : "native",
     "output" : "target/nextflow/workflows/process_datasets",
     "viash_version" : "0.9.7",
-    "git_commit" : "4748fc535f0bca9c76856242d40eb7bc4b15bbd1",
+    "git_commit" : "8f913a859494cbf40e72744804d43226c036d022",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_foundation_models"
   },
   "package_config" : {

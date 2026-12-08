@@ -451,9 +451,9 @@ ENV OPENBLAS_NUM_THREADS=4
 ENV MKL_NUM_THREADS=4
 ENV NUMBA_NUM_THREADS=4
 LABEL org.opencontainers.image.description="Companion container for running component aggregations mean"
-LABEL org.opencontainers.image.created="2026-12-08T13:36:16Z"
+LABEL org.opencontainers.image.created="2026-12-08T16:02:24Z"
 LABEL org.opencontainers.image.source="https://github.com/openproblems-bio/task_spatial_foundation_models"
-LABEL org.opencontainers.image.revision="4748fc535f0bca9c76856242d40eb7bc4b15bbd1"
+LABEL org.opencontainers.image.revision="8f913a859494cbf40e72744804d43226c036d022"
 LABEL org.opencontainers.image.version="build_main"
 
 VIASHDOCKER

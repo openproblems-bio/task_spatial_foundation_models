@@ -1,0 +1,37 @@
+__merge__: ../../api/comp_aggregation.yaml
+
+name: gem
+label: GeM
+summary: "Each sample is represented by the generalized mean (GeM) of the embeddings of its cells."
+description: |
+  Each sample is represented by the generalized mean of the embeddings of its cells,
+  per dimension: (mean of x^p)^(1/p). It lies between the mean (p = 1) and the
+  maximum (p to infinity), so cells with large values weigh more than in the mean,
+  without a single cell setting the value as in the maximum.
+
+  GeM needs values of at least 0, but embeddings can be negative. Each dimension is
+  therefore shifted by its minimum over all cells of the dataset before pooling, and
+  shifted back afterwards.
+references:
+  doi:
+    - 10.1109/TPAMI.2018.2846566
+
+arguments:
+  - name: "--p"
+    type: double
+    default: 3
+    description: The exponent of the generalized mean. 1 gives the mean, larger values come closer to the maximum.
+
+resources:
+  - type: python_script
+    path: script.py
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [lowtime, midmem, lowcpu]
