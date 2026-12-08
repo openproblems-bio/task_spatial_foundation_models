@@ -36,4 +36,5 @@
 * `run_benchmark`: a method can limit the aggregations of its embedding with
   `info.aggregations`, and opt out of the pseudobulk input with `info.pseudobulk: false`.
   The controls are only aggregated by the mean, as other aggregations can add
-  information of their own.
+  information of their own. A method with a single aggregation is reported without
+  it, e.g. `cell_type_proportions` instead of `cell_type_proportions` / `mean`.

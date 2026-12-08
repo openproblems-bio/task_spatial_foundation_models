@@ -39,7 +39,8 @@ argument_groups:
           `paramset_name` is the name of the aggregation, preceded by the name of the
           method's parameter set if it has one (`<paramset_name>.<aggregation_id>`).
           A method run on the pseudobulk input (see `--pseudobulk`) is reported as
-          `pseudobulk` instead of an aggregation.
+          `pseudobulk` instead of an aggregation, and a method with a single
+          aggregation in `info.aggregations`, such as a control, without one.
           The runs of the methods themselves are not listed in `runs.yaml`: a method
           that failed shows up as failed runs of its aggregations.
         default: results

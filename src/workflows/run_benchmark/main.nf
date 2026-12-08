@@ -107,12 +107,23 @@ metric_run_id = { id, state, comp ->
 // paramset of the result: its name, preceded by the name of the method's
 // paramset if it has one, and its id added to the method's paramset arguments.
 // a method run on the pseudobulk input is reported as `pseudobulk` instead, as
-// its only aggregation is the mean of the single profile of each sample.
-String resultParamsetName(String methodParamsetName, String aggregationId, String inputType) {
+// its only aggregation is the mean of the single profile of each sample. a method
+// with a single aggregation in `info.aggregations`, such as a control or a
+// baseline, is reported without it, as it has no choice of aggregation.
+boolean hasSingleAggregation(String inputType, List methodAggregations) {
+  inputType != "pseudobulk" && methodAggregations?.size() == 1
+}
+String resultParamsetName(String methodParamsetName, String aggregationId, String inputType, List methodAggregations) {
+  if (hasSingleAggregation(inputType, methodAggregations)) {
+    return methodParamsetName
+  }
   def name = inputType == "pseudobulk" ? "pseudobulk" : aggregationId
   methodParamsetName ? methodParamsetName + "." + name : name
 }
-Map resultParamset(Map methodParamset, String aggregationId, String inputType) {
+Map resultParamset(Map methodParamset, String aggregationId, String inputType, List methodAggregations) {
+  if (hasSingleAggregation(inputType, methodAggregations)) {
+    return methodParamset
+  }
   def paramset = (methodParamset ?: [:]) + [aggregation: aggregationId]
   inputType == "pseudobulk" ? paramset + [input: "pseudobulk"] : paramset
 }
@@ -148,8 +159,8 @@ def attemptedRuns(ch, String step, List components, Closure filter, Closure run_
           aggregation_id: aggregation_id,
           // what the method embedded: `cells`, or `pseudobulk` (one profile per sample)
           input: state.input_type,
-          paramset_name: resultParamsetName(state.paramset_name, aggregation_id, state.input_type),
-          paramset: resultParamset(state.paramset, aggregation_id, state.input_type),
+          paramset_name: resultParamsetName(state.paramset_name, aggregation_id, state.input_type, state.method_aggregations),
+          paramset: resultParamset(state.paramset, aggregation_id, state.input_type, state.method_aggregations),
           method_paramset_name: state.paramset_name,
           metric_component: step == "metric" ? comp.config.name : null,
           component_uid: component_uids[comp.config.namespace + "/" + comp.config.name],
@@ -317,8 +328,8 @@ workflow run_wf {
   scored_ch = metric_ch
     | map{ id, state ->
       def score_uns = readJson(state.metric_output) + [
-        paramset_name: resultParamsetName(state.paramset_name, state.aggregation_id, state.input_type),
-        paramset: resultParamset(state.paramset, state.aggregation_id, state.input_type),
+        paramset_name: resultParamsetName(state.paramset_name, state.aggregation_id, state.input_type, state.method_aggregations),
+        paramset: resultParamset(state.paramset, state.aggregation_id, state.input_type, state.method_aggregations),
         metric_component: state.metric_id,
         metric_run_id: id,
         run_ids: [state.aggregation_run_id]

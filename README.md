@@ -41,7 +41,9 @@ The OpenProblems reporting makes one row per method and paramset. Here, a result
 combination of a method and an aggregation, so `run_benchmark` reports the aggregation as
 the paramset: `paramset_name` is the aggregation (`mean`), preceded by the method's own
 paramset if it has one (`<paramset>.mean`). A method run on the pseudobulk is reported as
-`pseudobulk` instead (`pca` / `pseudobulk`). `runs.yaml` lists only the aggregation runs
+`pseudobulk` instead (`pca` / `pseudobulk`), and a method with a single aggregation in
+`info.aggregations`, such as the controls and `cell_type_proportions`, without one.
+`runs.yaml` lists only the aggregation runs
 (as results) and the metric runs; the method runs are not listed. A method that fails
 shows up as failed results, one per aggregation, with the exit code and error of the
 method. Use `--store_steps method` to keep the cell embeddings.
