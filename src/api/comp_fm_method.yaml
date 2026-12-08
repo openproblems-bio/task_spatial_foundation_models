@@ -1,0 +1,13 @@
+__merge__: base_method.yaml
+# Foundation-model methods need a GPU and downloaded weights, and most only
+# support human data, so they exit with code 99 on the mouse test dataset.
+# run_and_check_output fails on that, so these methods use
+# check_method_output.py instead. It treats exit code 99 as a skip and also
+# checks that the embedding rows are in the same order as the input cells.
+test_resources:
+  - type: python_script
+    path: /common/component_tests/check_config.py
+  - type: python_script
+    path: /src/utils/check_method_output.py
+  - path: /resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas
+    dest: resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas

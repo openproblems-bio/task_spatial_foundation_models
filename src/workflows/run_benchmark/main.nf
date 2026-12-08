@@ -11,7 +11,20 @@ workflow auto {
 methods = [
   random_embedding,
   true_label_embedding,
-  pca
+  pca,
+  scvi,
+  // foundation models; the ones without a model file download their weights
+  geneformer,
+  scgpt,
+  scconcept,
+  state,
+  transcriptformer,
+  scimilarity.run(
+    args: [model: file("s3://openproblems-work/cache/scimilarity-model_v1.1.tar.gz")]
+  ),
+  uce.run(
+    args: [model: file("s3://openproblems-work/cache/uce-model-v5.zip")]
+  )
 ]
 
 // construct list of aggregations, each of which is run on the output of every method

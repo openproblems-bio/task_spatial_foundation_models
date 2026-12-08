@@ -163,6 +163,14 @@ dependencies:
   - name: control_methods/random_embedding
   - name: control_methods/true_label_embedding
   - name: methods/pca
+  - name: methods/scvi
+  - name: methods/geneformer
+  - name: methods/scgpt
+  - name: methods/scconcept
+  - name: methods/state
+  - name: methods/transcriptformer
+  - name: methods/scimilarity
+  - name: methods/uce
   - name: aggregations/mean
   - name: metrics/loo_accuracy
 

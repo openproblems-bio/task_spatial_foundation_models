@@ -1,0 +1,47 @@
+__merge__: ../../api/comp_fm_method.yaml
+
+name: scimilarity
+label: SCimilarity
+summary: Cell embeddings from SCimilarity, a metric-learning model trained on 23 million cells for cell search.
+description: |
+  SCimilarity is trained with a triplet loss on 23.4 million annotated human
+  cells so that cells of the same type lie close together across studies.
+  Log-normalised counts aligned to the model's gene order are mapped to its
+  128-dimensional embedding. Ported from task_batch_integration.
+references:
+  doi:
+    - 10.1101/2023.07.18.549537
+links:
+  documentation: https://genentech.github.io/scimilarity/index.html
+  repository: https://github.com/Genentech/scimilarity
+
+info:
+  preferred_normalization: counts
+
+arguments:
+  - name: --model
+    type: file
+    description: |
+      Directory, .zip or .tar.gz with the SCimilarity model. Open Problems
+      caches it at s3://openproblems-work/cache/scimilarity-model_v1.1.tar.gz
+      (30 GB, mostly the cell search index, which is not needed here).
+    required: true
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/utils/embedder_io.py
+  - path: /src/utils/exit_codes.py
+
+engines:
+  - type: docker
+    image: openproblems/base_pytorch_nvidia:1
+    setup:
+      - type: python
+        github: Genentech/scimilarity
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [hightime, midmem, lowcpu, gpu]

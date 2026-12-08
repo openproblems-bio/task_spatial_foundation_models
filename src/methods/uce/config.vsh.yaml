@@ -1,0 +1,69 @@
+__merge__: ../../api/comp_fm_method.yaml
+
+name: uce
+label: UCE
+summary: Universal Cell Embeddings, a cross-species foundation model built on protein language model gene tokens.
+description: |
+  Universal Cell Embedding (UCE) represents each gene by an ESM2 protein
+  embedding and each cell by a sample of its expressed genes ordered by
+  genomic position. The pretrained model maps any cell, from any tissue or
+  species, into a shared 1280-dimensional space. Ported from
+  task_batch_integration, with a choice between the 4- and 33-layer models.
+references:
+  doi:
+    - 10.1101/2023.11.28.568918
+links:
+  documentation: https://github.com/snap-stanford/UCE/blob/main/README.md
+  repository: https://github.com/snap-stanford/UCE
+
+info:
+  preferred_normalization: counts
+  variants:
+    uce_33l:
+      nlayers: 33
+    uce_4l:
+      nlayers: 4
+
+arguments:
+  - name: --model
+    type: file
+    description: |
+      Directory, .zip or .tar.gz with the UCE model files
+      (33l_8ep_1024t_1280.torch and/or 4layer_model.torch, all_tokens.torch,
+      species_chrom.csv, species_offsets.pkl, protein_embeddings.tar.gz).
+      Open Problems caches it at s3://openproblems-work/cache/uce-model-v5.zip.
+    required: true
+  - name: --nlayers
+    type: integer
+    choices: [4, 33]
+    default: 33
+    description: Use the 4-layer or the 33-layer model.
+  - name: --batch_size
+    type: integer
+    description: Cells per forward pass. Defaults to 100 for 4 layers, 25 for 33.
+  - name: --uce_dir
+    type: string
+    default: /opt/UCE
+    description: Location of the UCE repository inside the container.
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/utils/embedder_io.py
+  - path: /src/utils/exit_codes.py
+
+engines:
+  - type: docker
+    image: openproblems/base_pytorch_nvidia:1
+    setup:
+      - type: python
+        pypi:
+          - accelerate==0.24.0
+      - type: docker
+        run: git clone https://github.com/snap-stanford/UCE.git /opt/UCE
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [veryhightime, veryhighmem, midcpu, biggpu]

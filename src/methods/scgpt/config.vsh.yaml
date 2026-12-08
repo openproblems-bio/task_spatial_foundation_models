@@ -1,0 +1,79 @@
+__merge__: ../../api/comp_fm_method.yaml
+
+name: scgpt
+label: scGPT
+summary: Zero-shot cell embeddings from scGPT, a generative transformer pretrained on 33 million cells.
+description: |
+  scGPT is a generative pretrained transformer for single-cell data. Counts of
+  the highly variable genes are value-binned and passed through the pretrained
+  model without fine-tuning; the CLS token embedding is used as the cell
+  embedding. Ported from task_label_projection (scgpt_zeroshot, with chunked
+  embedding from PR #37).
+references:
+  doi:
+    - 10.1038/s41592-024-02201-0
+links:
+  documentation: https://scgpt.readthedocs.io/en/latest/
+  repository: https://github.com/bowang-lab/scGPT
+
+info:
+  preferred_normalization: counts
+  variants:
+    scgpt_human:
+      model_name: scGPT_human
+    scgpt_cp:
+      model_name: scGPT_CP
+
+arguments:
+  - name: --model_name
+    type: string
+    description: scGPT checkpoint to download when --model is not given.
+    choices: [scGPT_human, scGPT_CP]
+    default: scGPT_human
+  - name: --model
+    type: file
+    description: |
+      Directory, .zip or .tar.gz with the scGPT checkpoint (args.json,
+      best_model.pt, vocab.json). If not given, --model_name is downloaded.
+    required: false
+  - name: --n_hvg
+    type: integer
+    default: 3000
+    description: Number of highly variable genes to use (ranked by var['hvg_score']). 0 for all genes.
+  - name: --batch_size
+    type: integer
+    default: 64
+    description: Number of cells per forward pass.
+  - name: --chunk_size
+    type: integer
+    default: 50000
+    description: |
+      Number of cells to bin and embed at a time, to bound the memory of
+      scGPT's dense binning step.
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/utils/embedder_io.py
+  - path: /src/utils/exit_codes.py
+
+engines:
+  - type: docker
+    image: openproblems/base_pytorch_nvidia:1
+    setup:
+      - type: docker
+        run: >-
+          git clone https://github.com/bowang-lab/scGPT /opt/scGPT &&
+          pip install gdown &&
+          cd /opt/scGPT && pip install -e .
+      - type: python
+        pypi:
+          - anndata<0.12
+          - pandas<3
+          - zarr<3
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [hightime, midmem, midcpu, gpu, midsharedmem]

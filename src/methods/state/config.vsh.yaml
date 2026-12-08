@@ -1,0 +1,64 @@
+__merge__: ../../api/comp_fm_method.yaml
+
+name: state
+label: State (SE-600M)
+summary: Cell embeddings from Arc Institute's State Embedding model SE-600M, built on ESM-2 gene tokens.
+description: |
+  The State Embedding model (SE) represents each cell as a set of its
+  expressed genes, each tokenised by its ESM-2 protein embedding and weighted
+  by expression, and is pretrained to predict the expression of held-out
+  genes. Its training config lists CELLxGENE, scBaseCount and Tahoe-100M
+  data. SE-600M is a 16-layer, 2048-dimensional
+  model. The output is the 2048-dimensional cell embedding concatenated with
+  the 10-dimensional dataset embedding, as written by `state emb transform`.
+  Model weights are under the Arc Research Institute non-commercial license.
+references:
+  doi:
+    - 10.1101/2025.06.26.661135
+links:
+  documentation: https://github.com/ArcInstitute/state#state-embedding-model-se
+  repository: https://github.com/ArcInstitute/state
+
+info:
+  preferred_normalization: counts
+
+arguments:
+  - name: --model
+    type: file
+    description: |
+      Directory, .zip or .tar.gz with config.yaml, model.safetensors and
+      protein_embeddings.pt from arcinstitute/SE-600M. If not given, they are
+      downloaded at a pinned revision (3.3 GB).
+    required: false
+  - name: --batch_size
+    type: integer
+    description: Cells per forward pass. Defaults to the model config (48).
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/utils/embedder_io.py
+  - path: /src/utils/exit_codes.py
+
+engines:
+  - type: docker
+    image: openproblems/base_pytorch_nvidia:1
+    setup:
+      # arc-state needs Python < 3.13, so it gets its own venv. torch is pinned
+      # to a CUDA 12 build: newer PyPI wheels need a CUDA 13 driver.
+      - type: docker
+        env:
+          - VIRTUAL_ENV=/opt/venv
+          - PATH=/opt/venv/bin:$PATH
+          - UV_PYTHON_INSTALL_DIR=/opt/uv-python
+        run: |
+          pip install --no-cache-dir uv && \
+            uv venv --python 3.11 /opt/venv && \
+            uv pip install --no-cache arc-state==0.11.1 torch==2.8.0 safetensors scikit-learn \
+              "openproblems @ git+https://github.com/openproblems-bio/core#subdirectory=packages/python/openproblems"
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [hightime, highmem, midcpu, biggpu]
