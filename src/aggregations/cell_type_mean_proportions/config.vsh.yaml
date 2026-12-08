@@ -1,0 +1,31 @@
+__merge__: ../../api/comp_aggregation.yaml
+
+name: cell_type_mean_proportions
+label: Cell type mean and proportions
+summary: "Each sample is represented by the mean embedding of each of its cell types, and by its cell type proportions."
+description: |
+  For each cell type, the embeddings of the cells of that type in a sample are
+  averaged. The representation of a sample is these means, one after the other,
+  followed by the fraction of its cells of each cell type. Unlike the mean over all
+  cells, it separates a change in the cells of a cell type from a change in how many
+  cells of that type a sample has.
+
+  If a sample has no cells of a cell type, the mean embedding of that cell type over
+  all cells of the dataset takes its place, so that the missing cell type is visible
+  only in the proportions. The cell types are those in `.obs["cell_type"]` of the
+  dataset. The representation has (number of dimensions + 1) x number of cell types
+  dimensions.
+
+resources:
+  - type: python_script
+    path: script.py
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [lowtime, midmem, lowcpu]
