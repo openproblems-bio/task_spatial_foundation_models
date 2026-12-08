@@ -1,80 +1,9 @@
-name: "random_embedding"
-namespace: "control_methods"
+name: "balanced_accuracy"
+namespace: "metrics"
 version: "build_main"
 argument_groups:
 - name: "Arguments"
   arguments:
-  - type: "file"
-    name: "--input"
-    label: "Dataset"
-    summary: "The cells to embed, with the sample each cell belongs to, but without\
-      \ the sample-level labels."
-    info:
-      format:
-        type: "anndata_zarr"
-        layers:
-        - type: "integer"
-          name: "counts"
-          description: "Raw counts"
-          required: true
-        - type: "double"
-          name: "normalized"
-          description: "Normalized counts"
-          required: true
-        obs:
-        - type: "string"
-          name: "sample_id"
-          description: "The sample each cell belongs to. Aggregations make one vector\
-            \ per sample."
-          required: true
-        - type: "string"
-          name: "batch"
-          description: "Batch information"
-          required: true
-        - type: "string"
-          name: "cell_type"
-          description: "Cell type information"
-          required: true
-        var:
-        - type: "boolean"
-          name: "hvg"
-          description: "Whether or not the feature is considered to be a 'highly variable\
-            \ gene'"
-          required: true
-        - type: "double"
-          name: "hvg_score"
-          description: "A ranking of the features by hvg."
-          required: true
-        - type: "string"
-          name: "feature_id"
-          description: "A database identifier for the feature, usually an ENSEMBL\
-            \ ID."
-          required: false
-        - type: "string"
-          name: "feature_name"
-          description: "A human-readable name for the feature, usually a gene symbol."
-          required: false
-        uns:
-        - type: "string"
-          name: "dataset_id"
-          description: "A unique identifier for the dataset"
-          required: true
-        - type: "string"
-          name: "normalization_id"
-          description: "Which normalization was used"
-          required: true
-        - name: "dataset_organism"
-          type: "string"
-          description: "The organism of the sample in the dataset."
-          required: false
-    example:
-    - "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/dataset.anndata.zarr"
-    must_exist: true
-    create_parent: true
-    required: true
-    direction: "input"
-    multiple: false
-    multiple_sep: ";"
   - type: "file"
     name: "--input_solution"
     label: "Solution"
@@ -139,17 +68,17 @@ argument_groups:
     multiple: false
     multiple_sep: ";"
   - type: "file"
-    name: "--output"
-    label: "Cell embedding"
-    summary: "The embedding of each cell, as output by a method."
+    name: "--input_aggregated"
+    label: "Sample representation"
+    summary: "One vector per sample, as output by an aggregation of a cell embedding."
     info:
       format:
         type: "anndata_zarr"
         obsm:
         - type: "double"
           name: "X_emb"
-          description: "The embedding of each cell. The rows are the cells of the\
-            \ dataset, in the same order."
+          description: "The representation of each sample. The rows are the samples,\
+            \ named as in `.obs[\"sample_id\"]` of the dataset."
           required: true
         uns:
         - type: "string"
@@ -162,10 +91,57 @@ argument_groups:
           required: true
         - type: "string"
           name: "method_id"
-          description: "A unique identifier for the method"
+          description: "A unique identifier for the method that embedded the cells"
+          required: true
+        - type: "string"
+          name: "aggregation_id"
+          description: "A unique identifier for the aggregation"
           required: true
     example:
-    - "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/embedding.anndata.zarr"
+    - "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/aggregated.anndata.zarr"
+    must_exist: true
+    create_parent: true
+    required: true
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "file"
+    name: "--output"
+    label: "Score"
+    summary: "File indicating the score of a metric."
+    info:
+      format:
+        type: "json"
+        keys:
+        - type: "string"
+          name: "dataset_id"
+          description: "A unique identifier for the dataset"
+          required: true
+        - type: "string"
+          name: "normalization_id"
+          description: "Which normalization was used"
+          required: true
+        - type: "string"
+          name: "method_id"
+          description: "A unique identifier for the method"
+          required: true
+        - type: "string"
+          name: "aggregation_id"
+          description: "A unique identifier for the aggregation"
+          required: true
+        - type: "string"
+          name: "metric_ids"
+          description: "One or more unique metric identifiers"
+          multiple: true
+          required: true
+        - type: "double"
+          name: "metric_values"
+          description: "The metric values obtained for the given prediction. Must\
+            \ be of same length as 'metric_ids'."
+          multiple: true
+          required: true
+    example:
+    - "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/score.json"
     must_exist: true
     create_parent: true
     required: true
@@ -173,18 +149,31 @@ argument_groups:
     multiple: false
     multiple_sep: ";"
   - type: "integer"
-    name: "--n_dims"
-    description: "Number of dimensions of the random embedding."
+    name: "--n_splits"
+    description: "Number of folds of the cross-validation. It is lowered to the number\
+      \ of samples\nof the least common label if that is smaller, but kept at least\
+      \ 2.\n"
     info: null
     default:
-    - 50
+    - 5
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "integer"
+    name: "--n_repeats"
+    description: "Number of times the cross-validation is repeated with different\
+      \ splits."
+    info: null
+    default:
+    - 10
     required: false
     direction: "input"
     multiple: false
     multiple_sep: ";"
   - type: "integer"
     name: "--seed"
-    description: "A seed for the random numbers."
+    description: "A seed for the splits."
     info: null
     default:
     - 0
@@ -196,13 +185,6 @@ resources:
 - type: "python_script"
   path: "script.py"
   is_executable: true
-label: "Random embedding"
-summary: "A negative control: each cell is embedded by random numbers that carry no\
-  \ information about its sample."
-description: "A negative control, where each cell gets a vector of random numbers\
-  \ drawn from a\nstandard normal distribution. The sample representations made from\
-  \ it carry no\ninformation about the samples, so its scores show what a metric gives\
-  \ by chance.\n"
 test_resources:
 - type: "python_script"
   path: "run_and_check_output.py"
@@ -214,16 +196,33 @@ test_resources:
   path: "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas"
   dest: "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas"
 info:
-  preferred_normalization: "counts"
-  type: "control_method"
+  metrics:
+  - name: "balanced_accuracy"
+    label: "Balanced accuracy"
+    summary: "How well a classifier trained on the other samples predicts the label\
+      \ of a sample, averaged over the labels."
+    description: "The samples are split into folds with the same proportion of each\
+      \ label\n(stratified cross-validation). A logistic regression is trained on\
+      \ the\nstandardized representations of the samples outside a fold and predicts\
+      \ the\nlabels of the samples in it. The balanced accuracy is the fraction of\
+      \ the\nsamples of each label that is predicted correctly, averaged over the\
+      \ labels.\nThe cross-validation is repeated with different splits, and the score\
+      \ is the\nmean balanced accuracy of the repeats.\n\nThe classifier weighs the\
+      \ labels equally and has no intercept, so its\npredictions depend only on the\
+      \ representations and not on how common each\nlabel is. A representation without\
+      \ information therefore scores exactly\n1 divided by the number of labels, e.g.\
+      \ 0.5 for two labels.\n"
+    references:
+      doi: "10.48550/arXiv.2008.05756"
+    min: 0
+    max: 1
+    maximize: true
+  type: "metric"
   type_info:
-    label: "Control Method"
-    summary: "Quality control methods for verifying the pipeline."
-    description: "This folder contains control components for the task.\nThese components\
-      \ have the same interface as the regular methods\nbut also receive the solution\
-      \ object as input. It serves as a\nstarting point to test the relative accuracy\
-      \ of new methods in\nthe task, and also as a quality control for the metrics\
-      \ defined\nin the task.\n"
+    label: "Metric"
+    summary: "A metric of how well sample representations capture the sample labels."
+    description: "A metric that evaluates how well the sample representations made\
+      \ by an\naggregation of a method's cell embedding capture the sample-level labels.\n"
 status: "enabled"
 scope:
   image: "public"
@@ -274,6 +273,11 @@ engines:
   image: "openproblems/base_python:1"
   namespace_separator: "/"
   setup:
+  - type: "python"
+    user: false
+    packages:
+    - "scikit-learn"
+    upgrade: true
   - type: "docker"
     env:
     - "ANNDATA_AUTO_SHARD_ZARR_V3=1"
@@ -284,13 +288,13 @@ engines:
   entrypoint: []
   cmd: null
 build_info:
-  config: "src/control_methods/random_embedding/config.vsh.yaml"
+  config: "src/metrics/balanced_accuracy/config.vsh.yaml"
   runner: "nextflow"
   engine: "docker"
-  output: "target/nextflow/control_methods/random_embedding"
-  executable: "target/nextflow/control_methods/random_embedding/main.nf"
+  output: "target/nextflow/metrics/balanced_accuracy"
+  executable: "target/nextflow/metrics/balanced_accuracy/main.nf"
   viash_version: "0.9.7"
-  git_commit: "d5ed4e797bc9b0dcc8bac4259ddf6f36a8b2a1ca"
+  git_commit: "8ab1adda300292d50d8365be496d5b25ef3e163b"
   git_remote: "https://github.com/openproblems-bio/task_spatial_foundation_models"
 package_config:
   name: "task_spatial_foundation_models"

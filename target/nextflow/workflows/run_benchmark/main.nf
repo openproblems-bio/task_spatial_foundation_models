@@ -3261,7 +3261,7 @@ meta = [
         {
           "type" : "file",
           "name" : "--component_uids",
-          "description" : "A yaml file with the uid of the LaminDB transform of each aggregation and\nmetric, by `<namespace>/<name>`, e.g.:\n\n  aggregations/mean: Kd9wBqdSyZ9P0000\n  metrics/loo_accuracy: 4uLmB1sXvz3h0001\n",
+          "description" : "A yaml file with the uid of the LaminDB transform of each aggregation and\nmetric, by `<namespace>/<name>`, e.g.:\n\n  aggregations/mean: Kd9wBqdSyZ9P0000\n  metrics/balanced_accuracy: 4uLmB1sXvz3h0001\n",
           "must_exist" : true,
           "create_parent" : true,
           "required" : false,
@@ -3414,7 +3414,7 @@ meta = [
       }
     },
     {
-      "name" : "control_methods/random_embedding",
+      "name" : "control_methods/no_information",
       "repository" : {
         "type" : "local"
       }
@@ -3438,7 +3438,7 @@ meta = [
       }
     },
     {
-      "name" : "metrics/loo_accuracy",
+      "name" : "metrics/balanced_accuracy",
       "repository" : {
         "type" : "local"
       }
@@ -3500,7 +3500,7 @@ meta = [
     "engine" : "native",
     "output" : "target/nextflow/workflows/run_benchmark",
     "viash_version" : "0.9.7",
-    "git_commit" : "d5ed4e797bc9b0dcc8bac4259ddf6f36a8b2a1ca",
+    "git_commit" : "8ab1adda300292d50d8365be496d5b25ef3e163b",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_foundation_models"
   },
   "package_config" : {
@@ -3572,11 +3572,11 @@ meta = [
 meta["root_dir"] = getRootDir()
 include { extract_uns_metadata } from "${meta.root_dir}/dependencies/github/openproblems-bio/openproblems/build/main/nextflow/utils/extract_uns_metadata/main.nf"
 include { process_task_results } from "${meta.root_dir}/dependencies/github/openproblems-bio/openproblems/build/main/nextflow/reporting/process_task_results/main.nf"
-include { random_embedding } from "${meta.resources_dir}/../../../nextflow/control_methods/random_embedding/main.nf"
+include { no_information } from "${meta.resources_dir}/../../../nextflow/control_methods/no_information/main.nf"
 include { true_label_embedding } from "${meta.resources_dir}/../../../nextflow/control_methods/true_label_embedding/main.nf"
 include { pca } from "${meta.resources_dir}/../../../nextflow/methods/pca/main.nf"
 include { mean } from "${meta.resources_dir}/../../../nextflow/aggregations/mean/main.nf"
-include { loo_accuracy } from "${meta.resources_dir}/../../../nextflow/metrics/loo_accuracy/main.nf"
+include { balanced_accuracy } from "${meta.resources_dir}/../../../nextflow/metrics/balanced_accuracy/main.nf"
 
 // inner workflow
 // user-provided Nextflow code
@@ -3591,7 +3591,7 @@ workflow auto {
 
 // construct list of methods and control methods
 methods = [
-  random_embedding,
+  no_information,
   true_label_embedding,
   pca
 ]
@@ -3603,7 +3603,7 @@ aggregations = [
 
 // construct list of metrics
 metrics = [
-  loo_accuracy
+  balanced_accuracy
 ]
 
 // the file names of the outputs that can be stored with --store_steps

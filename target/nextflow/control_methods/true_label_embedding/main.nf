@@ -3404,7 +3404,7 @@ meta = [
     "engine" : "docker",
     "output" : "target/nextflow/control_methods/true_label_embedding",
     "viash_version" : "0.9.7",
-    "git_commit" : "d5ed4e797bc9b0dcc8bac4259ddf6f36a8b2a1ca",
+    "git_commit" : "8ab1adda300292d50d8365be496d5b25ef3e163b",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_foundation_models"
   },
   "package_config" : {

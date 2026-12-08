@@ -1,4 +1,4 @@
-name: "random_embedding"
+name: "no_information"
 namespace: "control_methods"
 version: "build_main"
 argument_groups:
@@ -174,20 +174,10 @@ argument_groups:
     multiple_sep: ";"
   - type: "integer"
     name: "--n_dims"
-    description: "Number of dimensions of the random embedding."
+    description: "Number of dimensions of the embedding."
     info: null
     default:
     - 50
-    required: false
-    direction: "input"
-    multiple: false
-    multiple_sep: ";"
-  - type: "integer"
-    name: "--seed"
-    description: "A seed for the random numbers."
-    info: null
-    default:
-    - 0
     required: false
     direction: "input"
     multiple: false
@@ -196,13 +186,14 @@ resources:
 - type: "python_script"
   path: "script.py"
   is_executable: true
-label: "Random embedding"
-summary: "A negative control: each cell is embedded by random numbers that carry no\
-  \ information about its sample."
-description: "A negative control, where each cell gets a vector of random numbers\
-  \ drawn from a\nstandard normal distribution. The sample representations made from\
-  \ it carry no\ninformation about the samples, so its scores show what a metric gives\
-  \ by chance.\n"
+label: "No information"
+summary: "A negative control: every cell gets the same vector, so the samples cannot\
+  \ be told apart."
+description: "A negative control, where every cell is embedded by the same vector\
+  \ of zeros. The\nsample representations made from it are all the same, so they carry\
+  \ no information\nabout the samples, and its scores are those of guessing without\
+  \ information. Unlike\na random embedding, it does not pass on how many cells a\
+  \ sample has.\n"
 test_resources:
 - type: "python_script"
   path: "run_and_check_output.py"
@@ -284,13 +275,13 @@ engines:
   entrypoint: []
   cmd: null
 build_info:
-  config: "src/control_methods/random_embedding/config.vsh.yaml"
+  config: "src/control_methods/no_information/config.vsh.yaml"
   runner: "executable"
   engine: "docker"
-  output: "target/executable/control_methods/random_embedding"
-  executable: "target/executable/control_methods/random_embedding/random_embedding"
+  output: "target/executable/control_methods/no_information"
+  executable: "target/executable/control_methods/no_information/no_information"
   viash_version: "0.9.7"
-  git_commit: "d5ed4e797bc9b0dcc8bac4259ddf6f36a8b2a1ca"
+  git_commit: "8ab1adda300292d50d8365be496d5b25ef3e163b"
   git_remote: "https://github.com/openproblems-bio/task_spatial_foundation_models"
 package_config:
   name: "task_spatial_foundation_models"

@@ -1,4 +1,4 @@
-name: "loo_accuracy"
+name: "balanced_accuracy"
 namespace: "metrics"
 version: "build_main"
 argument_groups:
@@ -148,6 +148,39 @@ argument_groups:
     direction: "output"
     multiple: false
     multiple_sep: ";"
+  - type: "integer"
+    name: "--n_splits"
+    description: "Number of folds of the cross-validation. It is lowered to the number\
+      \ of samples\nof the least common label if that is smaller, but kept at least\
+      \ 2.\n"
+    info: null
+    default:
+    - 5
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "integer"
+    name: "--n_repeats"
+    description: "Number of times the cross-validation is repeated with different\
+      \ splits."
+    info: null
+    default:
+    - 10
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "integer"
+    name: "--seed"
+    description: "A seed for the splits."
+    info: null
+    default:
+    - 0
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
 resources:
 - type: "python_script"
   path: "script.py"
@@ -164,15 +197,21 @@ test_resources:
   dest: "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas"
 info:
   metrics:
-  - name: "loo_accuracy"
-    label: "Leave-one-out accuracy"
-    summary: "The fraction of samples whose label is predicted correctly by a classifier\
-      \ trained on the other samples."
-    description: "Each sample is held out in turn. A logistic regression is trained\
-      \ on the\nstandardized representations of the other samples and predicts the\
-      \ label of\nthe held-out sample. The score is the fraction of samples whose\
-      \ label is\npredicted correctly. If the other samples all have the same label,\
-      \ that\nlabel is predicted.\n"
+  - name: "balanced_accuracy"
+    label: "Balanced accuracy"
+    summary: "How well a classifier trained on the other samples predicts the label\
+      \ of a sample, averaged over the labels."
+    description: "The samples are split into folds with the same proportion of each\
+      \ label\n(stratified cross-validation). A logistic regression is trained on\
+      \ the\nstandardized representations of the samples outside a fold and predicts\
+      \ the\nlabels of the samples in it. The balanced accuracy is the fraction of\
+      \ the\nsamples of each label that is predicted correctly, averaged over the\
+      \ labels.\nThe cross-validation is repeated with different splits, and the score\
+      \ is the\nmean balanced accuracy of the repeats.\n\nThe classifier weighs the\
+      \ labels equally and has no intercept, so its\npredictions depend only on the\
+      \ representations and not on how common each\nlabel is. A representation without\
+      \ information therefore scores exactly\n1 divided by the number of labels, e.g.\
+      \ 0.5 for two labels.\n"
     references:
       doi: "10.48550/arXiv.2008.05756"
     min: 0
@@ -249,13 +288,13 @@ engines:
   entrypoint: []
   cmd: null
 build_info:
-  config: "src/metrics/loo_accuracy/config.vsh.yaml"
-  runner: "nextflow"
+  config: "src/metrics/balanced_accuracy/config.vsh.yaml"
+  runner: "executable"
   engine: "docker"
-  output: "target/nextflow/metrics/loo_accuracy"
-  executable: "target/nextflow/metrics/loo_accuracy/main.nf"
+  output: "target/executable/metrics/balanced_accuracy"
+  executable: "target/executable/metrics/balanced_accuracy/balanced_accuracy"
   viash_version: "0.9.7"
-  git_commit: "d5ed4e797bc9b0dcc8bac4259ddf6f36a8b2a1ca"
+  git_commit: "8ab1adda300292d50d8365be496d5b25ef3e163b"
   git_remote: "https://github.com/openproblems-bio/task_spatial_foundation_models"
 package_config:
   name: "task_spatial_foundation_models"
