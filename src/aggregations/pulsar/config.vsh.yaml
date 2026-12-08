@@ -10,7 +10,8 @@ description: |
   data (PULSAR-pbmc). For each sample, 1024 cells are drawn (with replacement
   only if the sample has fewer) and the encoder's CLS token is the sample
   embedding. It only applies to the UCE method, and is meant for blood
-  (PBMC) samples.
+  (PBMC) samples. On the pseudobulk input, each sample is a single profile,
+  so its 1024 draws are copies of the UCE embedding of that profile.
 references:
   doi:
     - 10.1101/2025.11.24.685470

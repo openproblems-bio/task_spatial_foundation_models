@@ -91,12 +91,17 @@ method_filter = { id, state, comp ->
 // aggregations that only apply to the embedding of one method
 method_specific_aggregations = [pulsar: "uce"]
 
+// aggregations run on the pseudobulk input, where each sample is a single
+// profile: the mean (max, gem and the like would give the same vector), and
+// model-based aggregations, which still transform it, e.g. pulsar on the UCE
+// embedding of the pseudobulk
+pseudobulk_aggregations = ["mean", "pulsar"]
+
 // which aggregations are run on a cell embedding: the ones the user asked for,
 // skipping method-specific ones on other methods
 aggregation_filter = { id, state, comp ->
-  // a sample of the pseudobulk input is a single profile, for which every
-  // aggregation gives the same: only its mean is taken
-  def input_check = state.input_type != "pseudobulk" || comp.config.name == "mean"
+  // a sample of the pseudobulk input is a single profile: see pseudobulk_aggregations
+  def input_check = state.input_type != "pseudobulk" || comp.config.name in pseudobulk_aggregations
   // a method can list the aggregations that make sense for its embedding, in
   // `info.aggregations`
   def method_check = !state.method_aggregations || comp.config.name in state.method_aggregations
@@ -143,7 +148,8 @@ metric_run_id = { id, state, comp ->
 // paramset of the result: its name, preceded by the name of the method's
 // paramset if it has one, and its id added to the method's paramset arguments.
 // a method run on the pseudobulk input is reported as `pseudobulk` instead, as
-// its only aggregation is the mean of the single profile of each sample. a method
+// the mean of the single profile of each sample is that profile; another
+// aggregation of it, such as pulsar, as `pseudobulk.<aggregation>`. a method
 // with a single aggregation in `info.aggregations`, such as a control or a
 // baseline, is reported without it, as it has no choice of aggregation.
 boolean hasSingleAggregation(String inputType, List methodAggregations) {
@@ -153,7 +159,8 @@ String resultParamsetName(String methodParamsetName, String aggregationId, Strin
   if (hasSingleAggregation(inputType, methodAggregations)) {
     return methodParamsetName
   }
-  def name = inputType == "pseudobulk" ? "pseudobulk" : aggregationId
+  def name = inputType != "pseudobulk" ? aggregationId :
+    aggregationId == "mean" ? "pseudobulk" : "pseudobulk." + aggregationId
   methodParamsetName ? methodParamsetName + "." + name : name
 }
 Map resultParamset(Map methodParamset, String aggregationId, String inputType, List methodAggregations) {
