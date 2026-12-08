@@ -38,6 +38,9 @@ argument_groups:
           A result is one combination of a method and an aggregation: its
           `paramset_name` is the name of the aggregation, preceded by the name of the
           method's parameter set if it has one (`<paramset_name>.<aggregation_id>`).
+          A method run on the pseudobulk input (see `--pseudobulk`) is reported as
+          `pseudobulk` instead of an aggregation, and a method with a single
+          aggregation in `info.aggregations`, such as a control, without one.
           The runs of the methods themselves are not listed in `runs.yaml`: a method
           that failed shows up as failed runs of its aggregations.
         default: results
@@ -74,6 +77,17 @@ argument_groups:
           method and `<dataset_id>/<method_id>/<paramset_name>/<aggregation_id>/aggregated.anndata.zarr`
           for an aggregation. Storing the method outputs keeps the cell embeddings,
           which are the most expensive step to recompute.
+  - name: Pseudobulk
+    arguments:
+      - name: "--pseudobulk"
+        type: boolean
+        default: true
+        description: |
+          Also run every method on the pseudobulk version of each dataset (one profile
+          per sample, the sum of the counts of its cells), made by
+          `data_processors/pseudobulk`. As each sample is then a single profile, only
+          the mean is taken as its aggregation. The controls, and methods with
+          `info.pseudobulk: false`, are not run on it.
   - name: Method filtering
     description: |
       Use these arguments to filter methods by name. By default, all methods are
@@ -160,9 +174,11 @@ dependencies:
     repository: openproblems
   - name: reporting/process_task_results
     repository: openproblems
+  - name: data_processors/pseudobulk
   - name: control_methods/no_information
   - name: control_methods/true_label_embedding
   - name: methods/pca
+  - name: methods/cell_type_proportions
   - name: methods/scvi
   - name: methods/geneformer
   - name: methods/scgpt
@@ -184,6 +200,9 @@ dependencies:
   - name: methods/scimilarity
   - name: methods/uce
   - name: aggregations/mean
+  - name: aggregations/max
+  - name: aggregations/gem
+  - name: aggregations/cell_type_mean_proportions
   - name: aggregations/pulsar
   - name: metrics/balanced_accuracy
 

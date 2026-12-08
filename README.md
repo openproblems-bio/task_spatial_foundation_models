@@ -15,6 +15,7 @@ foundation models, capture clinical variables such as tumor grade?
 common dataset
   -> data_processors/process_dataset   dataset.anndata.zarr  (cells, with .obs["sample_id"])
                                         solution.anndata.zarr (one row per sample, .obs["label"])
+  -> data_processors/pseudobulk        (in run_benchmark) the same, one profile per sample
   -> methods/*, control_methods/*      embedding.anndata.zarr  (.obsm["X_emb"], one row per cell)
   -> aggregations/*                    aggregated.anndata.zarr (.obsm["X_emb"], one row per sample)
   -> metrics/*                         score.json
@@ -23,9 +24,10 @@ common dataset
 | step | components |
 |---|---|
 | data processor | `process_dataset`: the sample of each cell is `--obs_sample` (default `batch`). The label of each sample is `--obs_label`, which must be the same for every cell of a sample. Only with `--random_label`, the samples are instead split at random into two groups (`random_split`), as a placeholder for testing the pipeline; without either, it fails. |
-| methods | `pca`: PCA of the normalized expression of the 2000 most highly variable genes. |
-| control methods | `no_information` (negative): the same vector of zeros for every cell. `true_label_embedding` (positive): the one-hot encoding of the label of each cell's sample. |
-| aggregations | `mean`: the mean embedding of the cells of each sample. |
+| inputs | Every method embeds the cells of a dataset, and also its pseudobulk (`data_processors/pseudobulk`): one profile per sample, the sum of the counts of its cells. On the pseudobulk, `pca` is a pseudobulk + PCA baseline. The controls and methods with `info.pseudobulk: false` only embed the cells. `--pseudobulk false` turns it off. |
+| methods | `pca`: PCA of the normalized expression of the 2000 most highly variable genes. `cell_type_proportions` (baseline): the one-hot cell type of each cell, whose mean is the cell type proportions of a sample. |
+| control methods | `no_information` (negative): the same vector of zeros for every cell. `true_label_embedding` (positive): the one-hot encoding of the label of each cell's sample. Both are only aggregated by the mean. |
+| aggregations | `mean`, `max` and `gem` (generalized mean, p = 3, with each dimension shifted to be at least 0): of the embeddings of the cells of each sample, per dimension. `cell_type_mean_proportions`: the mean embedding of each cell type in a sample, then its cell type proportions. A method can limit the aggregations of its embedding with `info.aggregations`. |
 | metrics | `balanced_accuracy`: balanced accuracy of a logistic regression on the standardized sample representations, in repeated stratified cross-validation. Without information, it scores exactly 1 / number of labels. |
 
 The file formats are in `src/api/file_*.yaml` and the interfaces of the component types
@@ -38,7 +40,10 @@ output of every method, the way `task_batch_integration` runs `process_integrati
 The OpenProblems reporting makes one row per method and paramset. Here, a result is a
 combination of a method and an aggregation, so `run_benchmark` reports the aggregation as
 the paramset: `paramset_name` is the aggregation (`mean`), preceded by the method's own
-paramset if it has one (`<paramset>.mean`). `runs.yaml` lists only the aggregation runs
+paramset if it has one (`<paramset>.mean`). A method run on the pseudobulk is reported as
+`pseudobulk` instead (`pca` / `pseudobulk`), and a method with a single aggregation in
+`info.aggregations`, such as the controls and `cell_type_proportions`, without one.
+`runs.yaml` lists only the aggregation runs
 (as results) and the metric runs; the method runs are not listed. A method that fails
 shows up as failed results, one per aggregation, with the exit code and error of the
 method. Use `--store_steps method` to keep the cell embeddings.

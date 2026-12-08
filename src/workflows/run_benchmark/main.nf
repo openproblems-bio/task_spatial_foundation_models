@@ -12,6 +12,7 @@ methods = [
   no_information,
   true_label_embedding,
   pca,
+  cell_type_proportions,
   scvi,
   // foundation models; the ones without a model file download their weights
   geneformer,
@@ -44,6 +45,9 @@ methods = [
 // construct list of aggregations, each of which is run on the output of every method
 aggregations = [
   mean,
+  max,
+  gem,
+  cell_type_mean_proportions,
   // only applies to the uce method
   pulsar
 ]
@@ -76,8 +80,12 @@ method_filter = { id, state, comp ->
     state.methods_include,
     state.methods_exclude
   )
+  // the pseudobulk input is for methods only, not for the controls, and not for
+  // methods that opt out with `info.pseudobulk: false`
+  def input_check = state.input_type != "pseudobulk" ||
+    (comp.config.info.type == "method" && comp.config.info.pseudobulk != false)
 
-  norm_check && paramset_check && method_check
+  norm_check && paramset_check && method_check && input_check
 }
 
 // aggregations that only apply to the embedding of one method
@@ -86,15 +94,24 @@ method_specific_aggregations = [pulsar: "uce"]
 // which aggregations are run on a cell embedding: the ones the user asked for,
 // skipping method-specific ones on other methods
 aggregation_filter = { id, state, comp ->
+  // a sample of the pseudobulk input is a single profile, for which every
+  // aggregation gives the same: only its mean is taken
+  def input_check = state.input_type != "pseudobulk" || comp.config.name == "mean"
+  // a method can list the aggregations that make sense for its embedding, in
+  // `info.aggregations`
+  def method_check = !state.method_aggregations || comp.config.name in state.method_aggregations
+  // aggregations that only apply to the embedding of one method, e.g. pulsar
   def required_method = method_specific_aggregations[comp.config.name]
-  def method_check = required_method == null || state.method_id == required_method
-  method_check && checkItemAllowed(
+  def method_specific_check = required_method == null || state.method_id == required_method
+  def allowed = checkItemAllowed(
     comp.config.name,
     state.aggregations_include,
     state.aggregations_exclude,
     "aggregations_include",
     "aggregations_exclude"
   )
+
+  input_check && method_check && method_specific_check && allowed
 }
 
 // which metrics are run on a sample representation: the ones the user asked for
@@ -109,9 +126,10 @@ metric_filter = { id, state, comp ->
 }
 
 // the id of a run is the chain of steps that led to it:
-// <dataset_id>/<method_id>/<paramset_name>/<aggregation_id>/<metric_id>
+// <dataset_id>/<method_id>/<paramset_name>[/pseudobulk]/<aggregation_id>/<metric_id>
 method_run_id = { id, state, comp ->
-  id + "/" + comp.config.name + "/" + (state.paramset_name ?: "default")
+  id + "/" + comp.config.name + "/" + (state.paramset_name ?: "default") +
+    (state.input_type == "pseudobulk" ? "/pseudobulk" : "")
 }
 aggregation_run_id = { id, state, comp ->
   id + "/" + comp.config.name
@@ -124,11 +142,26 @@ metric_run_id = { id, state, comp ->
 // makes one row per method and paramset, so the aggregation is reported as the
 // paramset of the result: its name, preceded by the name of the method's
 // paramset if it has one, and its id added to the method's paramset arguments.
-String resultParamsetName(String methodParamsetName, String aggregationId) {
-  methodParamsetName ? methodParamsetName + "." + aggregationId : aggregationId
+// a method run on the pseudobulk input is reported as `pseudobulk` instead, as
+// its only aggregation is the mean of the single profile of each sample. a method
+// with a single aggregation in `info.aggregations`, such as a control or a
+// baseline, is reported without it, as it has no choice of aggregation.
+boolean hasSingleAggregation(String inputType, List methodAggregations) {
+  inputType != "pseudobulk" && methodAggregations?.size() == 1
 }
-Map resultParamset(Map methodParamset, String aggregationId) {
-  (methodParamset ?: [:]) + [aggregation: aggregationId]
+String resultParamsetName(String methodParamsetName, String aggregationId, String inputType, List methodAggregations) {
+  if (hasSingleAggregation(inputType, methodAggregations)) {
+    return methodParamsetName
+  }
+  def name = inputType == "pseudobulk" ? "pseudobulk" : aggregationId
+  methodParamsetName ? methodParamsetName + "." + name : name
+}
+Map resultParamset(Map methodParamset, String aggregationId, String inputType, List methodAggregations) {
+  if (hasSingleAggregation(inputType, methodAggregations)) {
+    return methodParamset
+  }
+  def paramset = (methodParamset ?: [:]) + [aggregation: aggregationId]
+  inputType == "pseudobulk" ? paramset + [input: "pseudobulk"] : paramset
 }
 
 // the runs of a step that will be attempted: one per component that passes the
@@ -160,8 +193,10 @@ def attemptedRuns(ch, String step, List components, Closure filter, Closure run_
           normalization_id: state.dataset_uns.normalization_id,
           method_id: state.method_id,
           aggregation_id: aggregation_id,
-          paramset_name: resultParamsetName(state.paramset_name, aggregation_id),
-          paramset: resultParamset(state.paramset, aggregation_id),
+          // what the method embedded: `cells`, or `pseudobulk` (one profile per sample)
+          input: state.input_type,
+          paramset_name: resultParamsetName(state.paramset_name, aggregation_id, state.input_type, state.method_aggregations),
+          paramset: resultParamset(state.paramset, aggregation_id, state.input_type, state.method_aggregations),
           method_paramset_name: state.paramset_name,
           metric_component: step == "metric" ? comp.config.name : null,
           component_uid: component_uids[comp.config.namespace + "/" + comp.config.name],
@@ -223,6 +258,13 @@ workflow run_wf {
    *********************************************/
   paramset_ch = dataset_ch
 
+    // make the pseudobulk version of the dataset: one profile per sample
+    | pseudobulk.run(
+      runIf: { id, state -> state.pseudobulk },
+      fromState: [input: "input_dataset"],
+      toState: [pseudobulk_dataset: "output"]
+    )
+
     // expand the channel so parameterised methods run once per paramset.
     // the paramsets are read from the --paramsets file if provided, and
     // default to the method components' info.variants.
@@ -233,9 +275,19 @@ workflow run_wf {
       expandParamsets(id, state, method_paramsets)
     }
 
+    // and once per input: the cells of the dataset, and its pseudobulk
+    | flatMap { id, state ->
+      def inputs = [[input_type: "cells", method_input: state.input_dataset]]
+      if (state.pseudobulk_dataset) {
+        inputs << [input_type: "pseudobulk", method_input: state.pseudobulk_dataset]
+      }
+      inputs.collect{ input -> [id, state + input] }
+    }
+
   method_ch = paramset_ch
 
-    // run all methods: each embeds the cells of the dataset
+    // run all methods: each embeds the cells of the dataset, or the profiles of
+    // its pseudobulk
     | runEach(
       components: methods,
       filter: method_filter,
@@ -245,7 +297,7 @@ workflow run_wf {
       // along with the paramset arguments (if any)
       fromState: { id, state, comp ->
         def new_args = [
-          input: state.input_dataset
+          input: state.method_input
         ]
         if (comp.config.info.type == "control_method") {
           new_args.input_solution = state.input_solution
@@ -258,7 +310,8 @@ workflow run_wf {
         state + [
           method_id: comp.config.name,
           method_run_id: id,
-          method_output: output.output
+          method_output: output.output,
+          method_aggregations: comp.config.info.aggregations
         ]
       }
     )
@@ -273,7 +326,7 @@ workflow run_wf {
       id: aggregation_run_id,
 
       fromState: [
-        input_dataset: "input_dataset",
+        input_dataset: "method_input",
         input_embedding: "method_output"
       ],
       toState: { id, output, state, comp ->
@@ -311,8 +364,8 @@ workflow run_wf {
   scored_ch = metric_ch
     | map{ id, state ->
       def score_uns = readJson(state.metric_output) + [
-        paramset_name: resultParamsetName(state.paramset_name, state.aggregation_id),
-        paramset: resultParamset(state.paramset, state.aggregation_id),
+        paramset_name: resultParamsetName(state.paramset_name, state.aggregation_id, state.input_type, state.method_aggregations),
+        paramset: resultParamset(state.paramset, state.aggregation_id, state.input_type, state.method_aggregations),
         metric_component: state.metric_id,
         metric_run_id: id,
         run_ids: [state.aggregation_run_id]
@@ -336,7 +389,11 @@ workflow run_wf {
         .findAll{ comp -> method_filter(id, state, comp) }
         .collect{ comp ->
           def new_id = method_run_id(id, state, comp)
-          [new_id, state + [method_id: comp.config.name, method_run_id: new_id]]
+          [new_id, state + [
+            method_id: comp.config.name,
+            method_run_id: new_id,
+            method_aggregations: comp.config.info.aggregations
+          ]]
         }
     }
 
