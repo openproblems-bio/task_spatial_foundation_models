@@ -20,6 +20,8 @@ cat > /tmp/params.yaml << HERE
 id: cxg_mouse_pancreas_atlas
 input_dataset: $resources_test_s3/cxg_mouse_pancreas_atlas/dataset.anndata.zarr
 input_solution: $resources_test_s3/cxg_mouse_pancreas_atlas/solution.anndata.zarr
+# the controls, the baselines and three models: all models would take too long for a test
+methods_include: [no_information, true_label_embedding, technical_variables, pca, cell_type_proportions, hvg_expression, scvi, scgpt, geneformer]
 output_state: "state.yaml"
 publish_dir: $publish_dir_s3
 HERE

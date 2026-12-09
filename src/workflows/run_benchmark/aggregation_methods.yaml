@@ -1,0 +1,11 @@
+# For each aggregation, the methods whose embeddings it aggregates. An aggregation
+# that is not listed aggregates the embedding of every method. Replace this file
+# with `--aggregation_methods` to run other combinations.
+
+# the most expensive aggregations only run on reference methods: the two baselines
+# without a model, and four widely used models
+gloscope: [pca, hvg_expression, scvi, scgpt, geneformer, uce]
+mofa: [pca, hvg_expression, scvi, scgpt, geneformer, uce]
+
+# aggregations that only apply to the embedding of one model
+pulsar: [uce]

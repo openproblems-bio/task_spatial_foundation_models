@@ -15,6 +15,7 @@ echo "  Make sure to run 'scripts/project/build_all_docker_containers.sh'!"
 RUN_ID="testrun_$(date +%Y-%m-%d_%H-%M-%S)"
 publish_dir="temp/results/${RUN_ID}"
 
+# the controls, the baselines and three models: all models would take too long for a test
 nextflow run . \
   -main-script target/nextflow/workflows/run_benchmark/main.nf \
   -profile docker \
@@ -24,5 +25,6 @@ nextflow run . \
   --id cxg_mouse_pancreas_atlas \
   --input_dataset resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/dataset.anndata.zarr \
   --input_solution resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/solution.anndata.zarr \
+  --methods_include "no_information;true_label_embedding;technical_variables;pca;cell_type_proportions;hvg_expression;scvi;scgpt;geneformer" \
   --output_state state.yaml \
   --publish_dir "$publish_dir"

@@ -140,10 +140,23 @@ argument_groups:
           For parameterised methods, a single paramset can be excluded as `<method_id>.<paramset_name>`.
   - name: Aggregation filtering
     description: |
-      Use these arguments to filter aggregations by name. By default, all
-      aggregations are run on the output of every method. These arguments are
-      mutually exclusive.
+      Use these arguments to filter aggregations by name. By default, every
+      aggregation is run on the output of every method it is meant for, see
+      `--aggregation_methods`. `--aggregations_include` and `--aggregations_exclude`
+      are mutually exclusive.
     arguments:
+      - name: "--aggregation_methods"
+        type: file
+        direction: input
+        required: false
+        description: |
+          A yaml file listing, for each aggregation, the methods whose embeddings it
+          aggregates; an aggregation that is not listed aggregates every method's. By
+          default `aggregation_methods.yaml` next to this workflow, which runs the most
+          expensive aggregations on reference methods only, e.g.:
+
+            gloscope: [pca, hvg_expression, scvi, scgpt, geneformer, uce]
+            pulsar: [uce]
       - name: "--aggregations_include"
         type: string
         multiple: true
@@ -179,6 +192,7 @@ resources:
     entrypoint: run_wf
   - type: file
     path: /_viash.yaml
+  - path: aggregation_methods.yaml
   - path: /common/nextflow_helpers/helper.nf
 
 dependencies:

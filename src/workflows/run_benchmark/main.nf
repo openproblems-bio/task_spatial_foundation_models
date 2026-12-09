@@ -94,9 +94,6 @@ method_filter = { id, state, comp ->
   norm_check && paramset_check && method_check && input_check
 }
 
-// aggregations that only apply to the embedding of one method
-method_specific_aggregations = [pulsar: "uce"]
-
 // the aggregations run on the inputs other than the cells. on the pseudobulk,
 // each sample is a single profile: the mean (max, gem and the like would give
 // the same vector), and model-based aggregations, which still transform it,
@@ -117,9 +114,11 @@ aggregation_filter = { id, state, comp ->
   // a method can list the aggregations that make sense for its embedding, in
   // `info.aggregations`
   def method_check = !state.method_aggregations || comp.config.name in state.method_aggregations
-  // aggregations that only apply to the embedding of one method, e.g. pulsar
-  def required_method = method_specific_aggregations[comp.config.name]
-  def method_specific_check = required_method == null || state.method_id == required_method
+  // the methods an aggregation runs on, if it is listed in aggregation_methods.yaml
+  // or --aggregation_methods: e.g. only reference methods for an expensive one, or
+  // pulsar only on uce
+  def listed_methods = state.aggregation_methods_map[comp.config.name]
+  def combination_check = listed_methods == null || state.method_id in listed_methods
   def allowed = checkItemAllowed(
     comp.config.name,
     state.aggregations_include,
@@ -128,7 +127,7 @@ aggregation_filter = { id, state, comp ->
     "aggregations_exclude"
   )
 
-  input_check && method_check && method_specific_check && allowed
+  input_check && method_check && combination_check && allowed
 }
 
 // which metrics are run on a sample representation: the ones the user asked for,
@@ -267,9 +266,10 @@ workflow run_wf {
    * EXTRACT DATASET METADATA *
    ****************************/
   dataset_ch = input_ch
-    // store join id
+    // store join id, and the methods each aggregation runs on
     | map{ id, state ->
-      [id, state + ["_meta": [join_id: id]]]
+      def aggregation_methods = state.aggregation_methods ?: meta.resources_dir.resolve("aggregation_methods.yaml")
+      [id, state + ["_meta": [join_id: id], aggregation_methods_map: readYaml(aggregation_methods) ?: [:]]]
     }
 
     // extract the dataset metadata
