@@ -114,9 +114,11 @@ aggregation_filter = { id, state, comp ->
   // a method can list the aggregations that make sense for its embedding, in
   // `info.aggregations`
   def method_check = !state.method_aggregations || comp.config.name in state.method_aggregations
+  // the only methods an aggregation can take, if it lists them in `info.methods`,
+  // e.g. pulsar only takes uce
+  def capability_check = !comp.config.info.methods || state.method_id in comp.config.info.methods
   // the methods an aggregation runs on, if it is listed in aggregation_methods.yaml
-  // or --aggregation_methods: e.g. only reference methods for an expensive one, or
-  // pulsar only on uce
+  // or --aggregation_methods: e.g. only reference methods for an expensive one
   def listed_methods = state.aggregation_methods_map[comp.config.name]
   def combination_check = listed_methods == null || state.method_id in listed_methods
   def allowed = checkItemAllowed(
@@ -127,7 +129,7 @@ aggregation_filter = { id, state, comp ->
     "aggregations_exclude"
   )
 
-  input_check && method_check && combination_check && allowed
+  input_check && method_check && capability_check && combination_check && allowed
 }
 
 // which metrics are run on a sample representation: the ones the user asked for,

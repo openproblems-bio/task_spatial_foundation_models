@@ -156,7 +156,9 @@ argument_groups:
           expensive aggregations on reference methods only, e.g.:
 
             gloscope: [pca, hvg_expression, scvi, scgpt, geneformer, uce]
-            pulsar: [uce]
+
+          An aggregation that can only take some methods' embeddings, such as pulsar,
+          lists them in its config (`info.methods`), which this file cannot override.
       - name: "--aggregations_include"
         type: string
         multiple: true

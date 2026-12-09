@@ -7,5 +7,5 @@
 gloscope: [pca, hvg_expression, scvi, scgpt, geneformer, uce]
 mofa: [pca, hvg_expression, scvi, scgpt, geneformer, uce]
 
-# aggregations that only apply to the embedding of one model
-pulsar: [uce]
+# an aggregation that can only take the embeddings of some methods lists them in its
+# own config instead, in `info.methods`, e.g. pulsar

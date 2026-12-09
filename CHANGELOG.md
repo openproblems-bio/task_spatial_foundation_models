@@ -63,7 +63,9 @@
   the assay of each profile.
 
 * `run_benchmark`: `aggregation_methods.yaml` (or `--aggregation_methods`) lists the
-  methods each aggregation runs on, replacing the fixed pairing of pulsar with uce: `gloscope`
-  and `mofa` only run on the reference methods `pca`, `hvg_expression`, `scvi`, `scgpt`,
-  `geneformer` and `uce`. The test benchmark scripts only run the controls, the
-  baselines, `scvi`, `scgpt` and `geneformer`.
+  methods each aggregation runs on: `gloscope` and `mofa` only run on the reference
+  methods `pca`, `hvg_expression`, `scvi`, `scgpt`, `geneformer` and `uce`. An
+  aggregation that can only take some methods' embeddings lists them in its config
+  (`info.methods`), as `pulsar` does for `uce`, replacing the fixed pairing of the two
+  in the workflow. The test benchmark scripts only run the controls, the baselines,
+  `scvi`, `scgpt` and `geneformer`.
