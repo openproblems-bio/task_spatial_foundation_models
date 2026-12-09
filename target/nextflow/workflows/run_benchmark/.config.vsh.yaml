@@ -35,6 +35,18 @@ argument_groups:
           name: "cell_type"
           description: "Cell type information"
           required: true
+        - type: "string"
+          name: "assay"
+          description: "The assay of each cell, as a CELLxGENE label (e.g. \"10x 3'\
+            \ v3\"). Optional; passed on\nfor foundation models that condition on\
+            \ the assay, such as TranscriptFormer and\nNicheformer. Methods must not\
+            \ use it as a sample-level signal.\n"
+          required: false
+        - type: "string"
+          name: "assay_ontology_term_id"
+          description: "The assay of each cell as an Experimental Factor Ontology\
+            \ (EFO) term id."
+          required: false
         var:
         - type: "boolean"
           name: "hvg"
@@ -366,6 +378,66 @@ dependencies:
 - name: "methods/hvg_expression"
   repository:
     type: "local"
+- name: "methods/scvi"
+  repository:
+    type: "local"
+- name: "methods/geneformer"
+  repository:
+    type: "local"
+- name: "methods/scgpt"
+  repository:
+    type: "local"
+- name: "methods/scconcept"
+  repository:
+    type: "local"
+- name: "methods/state"
+  repository:
+    type: "local"
+- name: "methods/transcriptformer"
+  repository:
+    type: "local"
+- name: "methods/aido_cell"
+  repository:
+    type: "local"
+- name: "methods/scprint2"
+  repository:
+    type: "local"
+- name: "methods/scgpt_spatial"
+  repository:
+    type: "local"
+- name: "methods/genept"
+  repository:
+    type: "local"
+- name: "methods/scvi_census"
+  repository:
+    type: "local"
+- name: "methods/nicheformer"
+  repository:
+    type: "local"
+- name: "methods/sccello"
+  repository:
+    type: "local"
+- name: "methods/teddy"
+  repository:
+    type: "local"
+- name: "methods/stack"
+  repository:
+    type: "local"
+- name: "methods/bmfm_rna"
+  repository:
+    type: "local"
+- name: "methods/c2s_scale"
+  repository:
+    type: "local"
+- name: "methods/cellplm"
+  repository:
+    type: "local"
+- name: "methods/scimilarity"
+  repository:
+    type: "local"
+- name: "methods/uce"
+  repository:
+    type: "local"
 - name: "aggregations/mean"
   repository:
     type: "local"
@@ -382,6 +454,9 @@ dependencies:
   repository:
     type: "local"
 - name: "aggregations/mofa"
+  repository:
+    type: "local"
+- name: "aggregations/pulsar"
   repository:
     type: "local"
 - name: "metrics/balanced_accuracy"
@@ -433,7 +508,7 @@ build_info:
   output: "target/nextflow/workflows/run_benchmark"
   executable: "target/nextflow/workflows/run_benchmark/main.nf"
   viash_version: "0.9.7"
-  git_commit: "1d8450ccd91181f336c1fd8d02a457b3b8c58c67"
+  git_commit: "755d946e252c123fbee596074a977c6509d17842"
   git_remote: "https://github.com/openproblems-bio/task_spatial_foundation_models"
   dependencies:
   - "target/dependencies/github/openproblems-bio/openproblems/build/main/nextflow/utils/extract_uns_metadata"
@@ -445,12 +520,33 @@ build_info:
   - "target/nextflow/methods/pca"
   - "target/nextflow/methods/cell_type_proportions"
   - "target/nextflow/methods/hvg_expression"
+  - "target/nextflow/methods/scvi"
+  - "target/nextflow/methods/geneformer"
+  - "target/nextflow/methods/scgpt"
+  - "target/nextflow/methods/scconcept"
+  - "target/nextflow/methods/state"
+  - "target/nextflow/methods/transcriptformer"
+  - "target/nextflow/methods/aido_cell"
+  - "target/nextflow/methods/scprint2"
+  - "target/nextflow/methods/scgpt_spatial"
+  - "target/nextflow/methods/genept"
+  - "target/nextflow/methods/scvi_census"
+  - "target/nextflow/methods/nicheformer"
+  - "target/nextflow/methods/sccello"
+  - "target/nextflow/methods/teddy"
+  - "target/nextflow/methods/stack"
+  - "target/nextflow/methods/bmfm_rna"
+  - "target/nextflow/methods/c2s_scale"
+  - "target/nextflow/methods/cellplm"
+  - "target/nextflow/methods/scimilarity"
+  - "target/nextflow/methods/uce"
   - "target/nextflow/aggregations/mean"
   - "target/nextflow/aggregations/max"
   - "target/nextflow/aggregations/gem"
   - "target/nextflow/aggregations/cell_type_mean_proportions"
   - "target/nextflow/aggregations/gloscope"
   - "target/nextflow/aggregations/mofa"
+  - "target/nextflow/aggregations/pulsar"
   - "target/nextflow/metrics/balanced_accuracy"
   - "target/nextflow/metrics/knn_label"
   - "target/nextflow/metrics/knn_batch"

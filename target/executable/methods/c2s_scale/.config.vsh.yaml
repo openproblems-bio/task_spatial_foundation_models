@@ -1,0 +1,348 @@
+name: "c2s_scale"
+namespace: "methods"
+version: "build_main"
+argument_groups:
+- name: "Arguments"
+  arguments:
+  - type: "file"
+    name: "--input"
+    label: "Dataset"
+    summary: "The cells to embed, with the sample each cell belongs to, but without\
+      \ the sample-level labels."
+    info:
+      format:
+        type: "anndata_zarr"
+        layers:
+        - type: "integer"
+          name: "counts"
+          description: "Raw counts"
+          required: true
+        - type: "double"
+          name: "normalized"
+          description: "Normalized counts"
+          required: true
+        obs:
+        - type: "string"
+          name: "sample_id"
+          description: "The sample each cell belongs to. Aggregations make one vector\
+            \ per sample."
+          required: true
+        - type: "string"
+          name: "batch"
+          description: "Batch information"
+          required: true
+        - type: "string"
+          name: "cell_type"
+          description: "Cell type information"
+          required: true
+        - type: "string"
+          name: "assay"
+          description: "The assay of each cell, as a CELLxGENE label (e.g. \"10x 3'\
+            \ v3\"). Optional; passed on\nfor foundation models that condition on\
+            \ the assay, such as TranscriptFormer and\nNicheformer. Methods must not\
+            \ use it as a sample-level signal.\n"
+          required: false
+        - type: "string"
+          name: "assay_ontology_term_id"
+          description: "The assay of each cell as an Experimental Factor Ontology\
+            \ (EFO) term id."
+          required: false
+        var:
+        - type: "boolean"
+          name: "hvg"
+          description: "Whether or not the feature is considered to be a 'highly variable\
+            \ gene'"
+          required: true
+        - type: "double"
+          name: "hvg_score"
+          description: "A ranking of the features by hvg."
+          required: true
+        - type: "string"
+          name: "feature_id"
+          description: "A database identifier for the feature, usually an ENSEMBL\
+            \ ID."
+          required: false
+        - type: "string"
+          name: "feature_name"
+          description: "A human-readable name for the feature, usually a gene symbol."
+          required: false
+        uns:
+        - type: "string"
+          name: "dataset_id"
+          description: "A unique identifier for the dataset"
+          required: true
+        - type: "string"
+          name: "normalization_id"
+          description: "Which normalization was used"
+          required: true
+        - name: "dataset_organism"
+          type: "string"
+          description: "The organism of the sample in the dataset."
+          required: false
+    example:
+    - "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/dataset.anndata.zarr"
+    must_exist: true
+    create_parent: true
+    required: true
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "file"
+    name: "--output"
+    label: "Cell embedding"
+    summary: "The embedding of each cell, as output by a method."
+    info:
+      format:
+        type: "anndata_zarr"
+        obsm:
+        - type: "double"
+          name: "X_emb"
+          description: "The embedding of each cell. The rows are the cells of the\
+            \ dataset, in the same order."
+          required: true
+        uns:
+        - type: "string"
+          name: "dataset_id"
+          description: "A unique identifier for the dataset"
+          required: true
+        - type: "string"
+          name: "normalization_id"
+          description: "Which normalization was used"
+          required: true
+        - type: "string"
+          name: "method_id"
+          description: "A unique identifier for the method"
+          required: true
+    example:
+    - "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/embedding.anndata.zarr"
+    must_exist: true
+    create_parent: true
+    required: true
+    direction: "output"
+    multiple: false
+    multiple_sep: ";"
+  - type: "string"
+    name: "--model_name"
+    description: "C2S model: C2S-Scale-Gemma-2-2B (2304 dimensions) or the smaller\n\
+      C2S-Pythia-410m-cell-type-prediction (1024 dimensions).\n"
+    info: null
+    default:
+    - "C2S-Scale-Gemma-2-2B"
+    required: false
+    choices:
+    - "C2S-Scale-Gemma-2-2B"
+    - "C2S-Pythia-410m-cell-type-prediction"
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "integer"
+    name: "--n_genes"
+    description: "Number of top expressed genes in each cell sentence."
+    info: null
+    default:
+    - 200
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "integer"
+    name: "--batch_size"
+    description: "Cells per forward pass."
+    info: null
+    default:
+    - 16
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+resources:
+- type: "python_script"
+  path: "script.py"
+  is_executable: true
+- type: "file"
+  path: "embedder_io.py"
+- type: "file"
+  path: "exit_codes.py"
+label: "C2S-Scale"
+summary: "Cell embeddings from C2S-Scale, a large language model trained on cells\
+  \ written as sentences of gene names."
+description: "Cell2Sentence (C2S) writes each cell as the names of its expressed genes\
+  \ in\norder of decreasing expression, and C2S-Scale trains large language models\n\
+  on such cell sentences together with biological text. Each cell is written\nas its\
+  \ top 200 genes inside the cell type prediction prompt, and the\nembedding is the\
+  \ mean of the model's last hidden state over the prompt, as\nin cell2sentence's\
+  \ embed_cells. The prompt template is fixed and padding is\nmasked, so embeddings\
+  \ are deterministic and do not depend on the batch.\n"
+test_resources:
+- type: "python_script"
+  path: "check_config.py"
+  is_executable: true
+- type: "python_script"
+  path: "check_method_output.py"
+  is_executable: true
+- type: "file"
+  path: "resources_test/task_spatial_foundation_models/combat"
+  dest: "resources_test/task_spatial_foundation_models/combat"
+info:
+  preferred_normalization: "counts"
+  variants:
+    c2s_scale_gemma_2_2b:
+      model_name: "C2S-Scale-Gemma-2-2B"
+    c2s_pythia_410m:
+      model_name: "C2S-Pythia-410m-cell-type-prediction"
+  type: "method"
+  type_info:
+    label: "Method"
+    summary: "A method that embeds each cell."
+    description: "A method that embeds each cell of the dataset, for example a single-cell\n\
+      foundation model. The cell embeddings are then aggregated into one vector per\n\
+      sample by each of the aggregations.\n"
+status: "enabled"
+scope:
+  image: "public"
+  target: "public"
+repositories:
+- type: "github"
+  name: "openproblems"
+  repo: "openproblems-bio/openproblems"
+  tag: "build/main"
+license: "MIT"
+references:
+  doi:
+  - "10.1101/2025.04.14.648850"
+links:
+  repository: "https://github.com/vandijklab/cell2sentence"
+  docker_registry: "ghcr.io"
+  documentation: "https://github.com/vandijklab/cell2sentence#readme"
+runners:
+- type: "executable"
+  id: "executable"
+  docker_setup_strategy: "ifneedbepullelsecachedbuild"
+- type: "nextflow"
+  id: "nextflow"
+  directives:
+    label:
+    - "veryhightime"
+    - "highmem"
+    - "midcpu"
+    - "biggpu"
+    tag: "$id"
+  auto:
+    simplifyInput: true
+    simplifyOutput: false
+    transcript: false
+    publish: false
+  config:
+    labels:
+      lowmem: "memory = 20.Gb"
+      midmem: "memory = 50.Gb"
+      highmem: "memory = 100.Gb"
+      lowcpu: "cpus = 5"
+      midcpu: "cpus = 15"
+      highcpu: "cpus = 30"
+      lowtime: "time = 1.h"
+      midtime: "time = 4.h"
+      hightime: "time = 8.h"
+      veryhightime: "time = 24.h"
+  debug: false
+  container: "docker"
+engines:
+- type: "docker"
+  id: "docker"
+  image: "openproblems/base_pytorch_nvidia:1"
+  namespace_separator: "/"
+  setup:
+  - type: "docker"
+    run:
+    - "pip install --no-cache-dir uv && \\\n  uv venv --python 3.12 /opt/venv && \\\
+      \n  uv pip install --no-cache torch==2.8.0 transformers==4.57.6 sentencepiece\
+      \ protobuf safetensors anndata scikit-learn \\\n    \"openproblems @ git+https://github.com/openproblems-bio/core#subdirectory=packages/python/openproblems\"\
+      \n"
+    env:
+    - "VIRTUAL_ENV=/opt/venv"
+    - "PATH=/opt/venv/bin:$PATH"
+    - "UV_PYTHON_INSTALL_DIR=/opt/uv-python"
+  - type: "docker"
+    env:
+    - "ANNDATA_AUTO_SHARD_ZARR_V3=1"
+    - "OMP_NUM_THREADS=4"
+    - "OPENBLAS_NUM_THREADS=4"
+    - "MKL_NUM_THREADS=4"
+    - "NUMBA_NUM_THREADS=4"
+  entrypoint: []
+  cmd: null
+build_info:
+  config: "src/methods/c2s_scale/config.vsh.yaml"
+  runner: "executable"
+  engine: "docker"
+  output: "target/executable/methods/c2s_scale"
+  executable: "target/executable/methods/c2s_scale/c2s_scale"
+  viash_version: "0.9.7"
+  git_commit: "755d946e252c123fbee596074a977c6509d17842"
+  git_remote: "https://github.com/openproblems-bio/task_spatial_foundation_models"
+package_config:
+  name: "task_spatial_foundation_models"
+  version: "build_main"
+  label: "Foundation model sample representations"
+  summary: "Evaluate how well sample-level representations, built by aggregating the\
+    \ cell embeddings of foundation models, capture clinical variables."
+  description: "Single-cell foundation models (scFMs) embed each cell of a dataset.\
+    \ Many clinical\nquestions, however, are asked at the level of a sample or a patient:\
+    \ the grade of a\ntumor, a diagnosis, or survival. Answering them with an scFM\
+    \ requires turning the cell\nembeddings of a sample into one sample-level representation.\n\
+    \nIn this task, each method embeds the cells of a dataset. Each aggregation then\
+    \ turns\nthe cell embeddings of every sample into one vector per sample, for example\
+    \ by\naveraging them. Each metric evaluates how well these sample vectors capture\
+    \ a\nsample-level variable that the methods never see. Every combination of method\
+    \ and\naggregation is evaluated, so that the benchmark tells which foundation\
+    \ models, and\nwhich ways of aggregating their embeddings, give the most informative\
+    \ sample\nrepresentations.\n"
+  info:
+    image: "thumbnail.svg"
+    test_resources:
+    - path: "lamin://openproblems-bio/openproblems-staging/artifact/NcNUHGCs1hm3sYJ70005"
+      dest: "resources_test/common/cxg_mouse_pancreas_atlas/dataset.anndata.zarr"
+    - path: "lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0001"
+      dest: "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas"
+      strip_prefix: "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/"
+    - path: "lamin://openproblems-bio/openproblems-staging/artifact/86dwEfcBOtqwT7jD0002"
+      dest: "resources_test/common/combat/dataset.anndata.zarr"
+    - path: "lamin://openproblems-bio/openproblems-staging/collection/VJpxhx6zo70n04B00000"
+      dest: "resources_test/task_spatial_foundation_models/combat"
+      strip_prefix: "resources_test/task_spatial_foundation_models/combat/"
+  repositories:
+  - type: "github"
+    name: "openproblems"
+    repo: "openproblems-bio/openproblems"
+    tag: "build/main"
+  viash_version: "0.9.7"
+  source: "src"
+  target: "target"
+  config_mods:
+  - ".runners[.type == \"nextflow\"].config.labels := { lowmem : \"memory = 20.Gb\"\
+    , midmem : \"memory = 50.Gb\", highmem : \"memory = 100.Gb\", lowcpu : \"cpus\
+    \ = 5\", midcpu : \"cpus = 15\", highcpu : \"cpus = 30\", lowtime : \"time = 1.h\"\
+    , midtime : \"time = 4.h\", hightime : \"time = 8.h\", veryhightime : \"time =\
+    \ 24.h\" }\n.engines[.type == \"docker\"].setup += { type: \"docker\", env: [\"\
+    ANNDATA_AUTO_SHARD_ZARR_V3=1\", \"OMP_NUM_THREADS=4\", \"OPENBLAS_NUM_THREADS=4\"\
+    , \"MKL_NUM_THREADS=4\", \"NUMBA_NUM_THREADS=4\"] }\n"
+  authors:
+  - name: "TODO"
+    roles:
+    - "author"
+    - "maintainer"
+    info:
+      github: "TODO"
+  keywords:
+  - "single-cell"
+  - "openproblems"
+  - "benchmark"
+  - "foundation models"
+  - "sample representation"
+  - "clinical variables"
+  license: "MIT"
+  organization: "openproblems-bio"
+  links:
+    repository: "https://github.com/openproblems-bio/task_spatial_foundation_models"
+    docker_registry: "ghcr.io"
+    issue_tracker: "https://github.com/openproblems-bio/task_spatial_foundation_models/issues"

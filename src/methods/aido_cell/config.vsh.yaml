@@ -1,0 +1,72 @@
+__merge__: ../../api/comp_fm_method.yaml
+
+name: aido_cell
+label: AIDO.Cell
+summary: Cell embeddings from AIDO.Cell, a dense transformer over the full 19,264-gene human transcriptome.
+description: |
+  AIDO.Cell (published on Hugging Face as GB.Cell) reads each cell as its
+  full expression profile over a fixed vocabulary of 19,264 human genes plus
+  two read-depth tokens, without subsampling or ranking genes, and was
+  pretrained with masked expression prediction. Counts are normalised to
+  log1p counts per 10,000 by the model's own preprocessing; genes missing from
+  the dataset are masked. The cell embedding is the masked mean of the last
+  hidden layer, as in the upstream embedding script. Model weights are under
+  the GenBio AI Community License (non-commercial).
+references:
+  doi:
+    - 10.1101/2024.11.28.625303
+links:
+  documentation: https://github.com/genbio-ai/ModelGenerator/tree/main/huggingface/gb.cell
+  repository: https://github.com/genbio-ai/ModelGenerator
+
+info:
+  preferred_normalization: counts
+  variants:
+    aido_cell_3m:
+      model_name: GB.Cell-3M
+    aido_cell_10m:
+      model_name: GB.Cell-10M
+    aido_cell_100m:
+      model_name: GB.Cell-100M
+
+arguments:
+  - name: --model_name
+    type: string
+    description: Model size. Embedding dimensions are 128, 256 and 640.
+    choices: [GB.Cell-3M, GB.Cell-10M, GB.Cell-100M]
+    default: GB.Cell-100M
+  - name: --batch_size
+    type: integer
+    default: 8
+    description: Cells per forward pass. Every cell is a 19,266-token sequence.
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/utils/embedder_io.py
+  - path: /src/utils/exit_codes.py
+
+engines:
+  - type: docker
+    image: openproblems/base_pytorch_nvidia:1
+    setup:
+      # gb-cell needs transformers < 5; torch is pinned to a CUDA 12 build (newer
+      # PyPI wheels need a CUDA 13 driver) and must be >= 2.6 for the 10M model,
+      # which only ships a .bin checkpoint. flash-attn is optional and left out.
+      - type: docker
+        env:
+          - VIRTUAL_ENV=/opt/venv
+          - PATH=/opt/venv/bin:$PATH
+          - UV_PYTHON_INSTALL_DIR=/opt/uv-python
+        run: |
+          pip install --no-cache-dir uv && \
+            uv venv --python 3.12 /opt/venv && \
+            uv pip install --no-cache torch==2.8.0 transformers==4.57.6 scikit-learn \
+              "gb-cell @ git+https://github.com/genbio-ai/ModelGenerator@bda6f2da297ba886e3662b49eea9928feacbfd98#subdirectory=huggingface/gb.cell" \
+              "openproblems @ git+https://github.com/openproblems-bio/core#subdirectory=packages/python/openproblems"
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [veryhightime, highmem, midcpu, biggpu]

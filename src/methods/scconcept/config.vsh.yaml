@@ -1,0 +1,82 @@
+__merge__: ../../api/comp_fm_method.yaml
+
+name: scconcept
+label: scConcept
+summary: Cell embeddings from scConcept, a transformer pretrained contrastively on gene-panel views of the same cell.
+description: |
+  scConcept learns cell representations by contrasting views of the same cell
+  that see different subsets of its genes, rather than by reconstructing
+  expression. This makes the embedding largely independent of the measured
+  gene panel. Raw counts are log1p-transformed internally, genes are matched
+  by Ensembl ID, and the CLS token embedding is used as the cell embedding.
+references:
+  doi:
+    - 10.1101/2025.10.14.682419
+links:
+  documentation: https://scconcept.readthedocs.io
+  repository: https://github.com/theislab/scConcept
+
+info:
+  preferred_normalization: counts
+  variants:
+    scconcept_30m:
+      model_name: corpus40M-model30M
+    scconcept_170m_human:
+      model_name: "corpus230M[human]-model170M"
+    scconcept_170m_multispecies:
+      model_name: "corpus360M[multi-species]-model170M"
+
+arguments:
+  - name: --model_name
+    type: string
+    description: |
+      Checkpoint from the scConcept HF repository. corpus40M-model30M is the
+      recommended human model (360 MB); the 170M models are 7-9 GB.
+    choices:
+      - corpus40M-model30M
+      - "corpus230M[human]-model170M"
+      - "corpus360M[multi-species]-model170M"
+    default: corpus40M-model30M
+  - name: --model
+    type: file
+    description: |
+      Directory, .zip or .tar.gz laid out like the HF repository, i.e.
+      containing <model_name>/model.ckpt, config.yaml and gene_mappings/. If
+      not given, --model_name is downloaded at a pinned revision.
+    required: false
+  - name: --batch_size
+    type: integer
+    default: 32
+    description: Cells per forward pass.
+  - name: --max_tokens
+    type: integer
+    description: Maximum genes per cell. Defaults to the value the model was trained with.
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/utils/embedder_io.py
+  - path: /src/utils/exit_codes.py
+
+engines:
+  - type: docker
+    image: openproblems/base_pytorch_nvidia:1
+    setup:
+      # sc-concept pins torch 2.9 and needs Python >= 3.12, so it gets its own venv.
+      # flash-attn is optional for inference and left out.
+      - type: docker
+        env:
+          - VIRTUAL_ENV=/opt/venv
+          - PATH=/opt/venv/bin:$PATH
+          - UV_PYTHON_INSTALL_DIR=/opt/uv-python
+        run: |
+          pip install --no-cache-dir uv && \
+            uv venv --python 3.12 /opt/venv && \
+            uv pip install --no-cache sc-concept==0.2.5 scikit-learn \
+              "openproblems @ git+https://github.com/openproblems-bio/core#subdirectory=packages/python/openproblems"
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [midtime, midmem, midcpu, gpu]

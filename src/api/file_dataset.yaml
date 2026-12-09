@@ -27,6 +27,17 @@ info:
         name: cell_type
         description: Cell type information
         required: true
+      - type: string
+        name: assay
+        description: |
+          The assay of each cell, as a CELLxGENE label (e.g. "10x 3' v3"). Optional; passed on
+          for foundation models that condition on the assay, such as TranscriptFormer and
+          Nicheformer. Methods must not use it as a sample-level signal.
+        required: false
+      - type: string
+        name: assay_ontology_term_id
+        description: The assay of each cell as an Experimental Factor Ontology (EFO) term id.
+        required: false
     var:
       - type: boolean
         name: hvg

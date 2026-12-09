@@ -3087,6 +3087,18 @@ meta = [
                   "name" : "cell_type",
                   "description" : "Cell type information",
                   "required" : true
+                },
+                {
+                  "type" : "string",
+                  "name" : "assay",
+                  "description" : "The assay of each cell, as a CELLxGENE label (e.g. \\"10x 3' v3\\"). Optional; passed on\nfor foundation models that condition on the assay, such as TranscriptFormer and\nNicheformer. Methods must not use it as a sample-level signal.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "assay_ontology_term_id",
+                  "description" : "The assay of each cell as an Experimental Factor Ontology (EFO) term id.",
+                  "required" : false
                 }
               ],
               "var" : [
@@ -3480,6 +3492,126 @@ meta = [
       }
     },
     {
+      "name" : "methods/scvi",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
+      "name" : "methods/geneformer",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
+      "name" : "methods/scgpt",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
+      "name" : "methods/scconcept",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
+      "name" : "methods/state",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
+      "name" : "methods/transcriptformer",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
+      "name" : "methods/aido_cell",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
+      "name" : "methods/scprint2",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
+      "name" : "methods/scgpt_spatial",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
+      "name" : "methods/genept",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
+      "name" : "methods/scvi_census",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
+      "name" : "methods/nicheformer",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
+      "name" : "methods/sccello",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
+      "name" : "methods/teddy",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
+      "name" : "methods/stack",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
+      "name" : "methods/bmfm_rna",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
+      "name" : "methods/c2s_scale",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
+      "name" : "methods/cellplm",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
+      "name" : "methods/scimilarity",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
+      "name" : "methods/uce",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
       "name" : "aggregations/mean",
       "repository" : {
         "type" : "local"
@@ -3511,6 +3643,12 @@ meta = [
     },
     {
       "name" : "aggregations/mofa",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
+      "name" : "aggregations/pulsar",
       "repository" : {
         "type" : "local"
       }
@@ -3590,7 +3728,7 @@ meta = [
     "engine" : "native",
     "output" : "target/nextflow/workflows/run_benchmark",
     "viash_version" : "0.9.7",
-    "git_commit" : "1d8450ccd91181f336c1fd8d02a457b3b8c58c67",
+    "git_commit" : "755d946e252c123fbee596074a977c6509d17842",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_foundation_models"
   },
   "package_config" : {
@@ -3678,12 +3816,33 @@ include { technical_variables } from "${meta.resources_dir}/../../../nextflow/co
 include { pca } from "${meta.resources_dir}/../../../nextflow/methods/pca/main.nf"
 include { cell_type_proportions } from "${meta.resources_dir}/../../../nextflow/methods/cell_type_proportions/main.nf"
 include { hvg_expression } from "${meta.resources_dir}/../../../nextflow/methods/hvg_expression/main.nf"
+include { scvi } from "${meta.resources_dir}/../../../nextflow/methods/scvi/main.nf"
+include { geneformer } from "${meta.resources_dir}/../../../nextflow/methods/geneformer/main.nf"
+include { scgpt } from "${meta.resources_dir}/../../../nextflow/methods/scgpt/main.nf"
+include { scconcept } from "${meta.resources_dir}/../../../nextflow/methods/scconcept/main.nf"
+include { state } from "${meta.resources_dir}/../../../nextflow/methods/state/main.nf"
+include { transcriptformer } from "${meta.resources_dir}/../../../nextflow/methods/transcriptformer/main.nf"
+include { aido_cell } from "${meta.resources_dir}/../../../nextflow/methods/aido_cell/main.nf"
+include { scprint2 } from "${meta.resources_dir}/../../../nextflow/methods/scprint2/main.nf"
+include { scgpt_spatial } from "${meta.resources_dir}/../../../nextflow/methods/scgpt_spatial/main.nf"
+include { genept } from "${meta.resources_dir}/../../../nextflow/methods/genept/main.nf"
+include { scvi_census } from "${meta.resources_dir}/../../../nextflow/methods/scvi_census/main.nf"
+include { nicheformer } from "${meta.resources_dir}/../../../nextflow/methods/nicheformer/main.nf"
+include { sccello } from "${meta.resources_dir}/../../../nextflow/methods/sccello/main.nf"
+include { teddy } from "${meta.resources_dir}/../../../nextflow/methods/teddy/main.nf"
+include { stack } from "${meta.resources_dir}/../../../nextflow/methods/stack/main.nf"
+include { bmfm_rna } from "${meta.resources_dir}/../../../nextflow/methods/bmfm_rna/main.nf"
+include { c2s_scale } from "${meta.resources_dir}/../../../nextflow/methods/c2s_scale/main.nf"
+include { cellplm } from "${meta.resources_dir}/../../../nextflow/methods/cellplm/main.nf"
+include { scimilarity } from "${meta.resources_dir}/../../../nextflow/methods/scimilarity/main.nf"
+include { uce } from "${meta.resources_dir}/../../../nextflow/methods/uce/main.nf"
 include { mean } from "${meta.resources_dir}/../../../nextflow/aggregations/mean/main.nf"
 include { max } from "${meta.resources_dir}/../../../nextflow/aggregations/max/main.nf"
 include { gem } from "${meta.resources_dir}/../../../nextflow/aggregations/gem/main.nf"
 include { cell_type_mean_proportions } from "${meta.resources_dir}/../../../nextflow/aggregations/cell_type_mean_proportions/main.nf"
 include { gloscope } from "${meta.resources_dir}/../../../nextflow/aggregations/gloscope/main.nf"
 include { mofa } from "${meta.resources_dir}/../../../nextflow/aggregations/mofa/main.nf"
+include { pulsar } from "${meta.resources_dir}/../../../nextflow/aggregations/pulsar/main.nf"
 include { balanced_accuracy } from "${meta.resources_dir}/../../../nextflow/metrics/balanced_accuracy/main.nf"
 include { knn_label } from "${meta.resources_dir}/../../../nextflow/metrics/knn_label/main.nf"
 include { knn_batch } from "${meta.resources_dir}/../../../nextflow/metrics/knn_batch/main.nf"
@@ -3706,7 +3865,34 @@ methods = [
   technical_variables,
   pca,
   cell_type_proportions,
-  hvg_expression
+  hvg_expression,
+  scvi,
+  // foundation models; the ones without a model file download their weights
+  geneformer,
+  scgpt,
+  scconcept,
+  state,
+  transcriptformer,
+  aido_cell,
+  scprint2,
+  scgpt_spatial,
+  genept,
+  scvi_census,
+  nicheformer,
+  sccello,
+  teddy,
+  stack,
+  bmfm_rna,
+  c2s_scale,
+  cellplm.run(
+    args: [model: file("s3://openproblems-work/cache/cellplm-ckpt.zip")]
+  ),
+  scimilarity.run(
+    args: [model: file("s3://openproblems-work/cache/scimilarity-model_v1.1.tar.gz")]
+  ),
+  uce.run(
+    args: [model: file("s3://openproblems-work/cache/uce-model-v5.zip")]
+  )
 ]
 
 // construct list of aggregations, each of which is run on the output of every method
@@ -3716,7 +3902,9 @@ aggregations = [
   gem,
   cell_type_mean_proportions,
   gloscope,
-  mofa
+  mofa,
+  // only applies to the uce method
+  pulsar
 ]
 
 // construct list of metrics
@@ -3757,14 +3945,26 @@ method_filter = { id, state, comp ->
   norm_check && paramset_check && method_check && input_check
 }
 
-// which aggregations are run on a cell embedding: the ones the user asked for
+// aggregations that only apply to the embedding of one method
+method_specific_aggregations = [pulsar: "uce"]
+
+// aggregations run on the pseudobulk input, where each sample is a single
+// profile: the mean (max, gem and the like would give the same vector), and
+// model-based aggregations, which still transform it, e.g. pulsar on the UCE
+// embedding of the pseudobulk
+pseudobulk_aggregations = ["mean", "pulsar"]
+
+// which aggregations are run on a cell embedding: the ones the user asked for,
+// skipping method-specific ones on other methods
 aggregation_filter = { id, state, comp ->
-  // a sample of the pseudobulk input is a single profile, for which every
-  // aggregation gives the same: only its mean is taken
-  def input_check = state.input_type != "pseudobulk" || comp.config.name == "mean"
+  // a sample of the pseudobulk input is a single profile: see pseudobulk_aggregations
+  def input_check = state.input_type != "pseudobulk" || comp.config.name in pseudobulk_aggregations
   // a method can list the aggregations that make sense for its embedding, in
   // `info.aggregations`
   def method_check = !state.method_aggregations || comp.config.name in state.method_aggregations
+  // aggregations that only apply to the embedding of one method, e.g. pulsar
+  def required_method = method_specific_aggregations[comp.config.name]
+  def method_specific_check = required_method == null || state.method_id == required_method
   def allowed = checkItemAllowed(
     comp.config.name,
     state.aggregations_include,
@@ -3773,7 +3973,7 @@ aggregation_filter = { id, state, comp ->
     "aggregations_exclude"
   )
 
-  input_check && method_check && allowed
+  input_check && method_check && method_specific_check && allowed
 }
 
 // which metrics are run on a sample representation: the ones the user asked for,
@@ -3811,7 +4011,8 @@ metric_run_id = { id, state, comp ->
 // paramset of the result: its name, preceded by the name of the method's
 // paramset if it has one, and its id added to the method's paramset arguments.
 // a method run on the pseudobulk input is reported as `pseudobulk` instead, as
-// its only aggregation is the mean of the single profile of each sample. a method
+// the mean of the single profile of each sample is that profile; another
+// aggregation of it, such as pulsar, as `pseudobulk.<aggregation>`. a method
 // with a single aggregation in `info.aggregations`, such as a control or a
 // baseline, is reported without it, as it has no choice of aggregation.
 boolean hasSingleAggregation(String inputType, List methodAggregations) {
@@ -3821,7 +4022,8 @@ String resultParamsetName(String methodParamsetName, String aggregationId, Strin
   if (hasSingleAggregation(inputType, methodAggregations)) {
     return methodParamsetName
   }
-  def name = inputType == "pseudobulk" ? "pseudobulk" : aggregationId
+  def name = inputType != "pseudobulk" ? aggregationId :
+    aggregationId == "mean" ? "pseudobulk" : "pseudobulk." + aggregationId
   methodParamsetName ? methodParamsetName + "." + name : name
 }
 Map resultParamset(Map methodParamset, String aggregationId, String inputType, List methodAggregations) {

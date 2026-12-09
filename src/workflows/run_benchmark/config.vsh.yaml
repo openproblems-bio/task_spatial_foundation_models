@@ -181,12 +181,33 @@ dependencies:
   - name: methods/pca
   - name: methods/cell_type_proportions
   - name: methods/hvg_expression
+  - name: methods/scvi
+  - name: methods/geneformer
+  - name: methods/scgpt
+  - name: methods/scconcept
+  - name: methods/state
+  - name: methods/transcriptformer
+  - name: methods/aido_cell
+  - name: methods/scprint2
+  - name: methods/scgpt_spatial
+  - name: methods/genept
+  - name: methods/scvi_census
+  - name: methods/nicheformer
+  - name: methods/sccello
+  - name: methods/teddy
+  - name: methods/stack
+  - name: methods/bmfm_rna
+  - name: methods/c2s_scale
+  - name: methods/cellplm
+  - name: methods/scimilarity
+  - name: methods/uce
   - name: aggregations/mean
   - name: aggregations/max
   - name: aggregations/gem
   - name: aggregations/cell_type_mean_proportions
   - name: aggregations/gloscope
   - name: aggregations/mofa
+  - name: aggregations/pulsar
   - name: metrics/balanced_accuracy
   - name: metrics/knn_label
   - name: metrics/knn_batch

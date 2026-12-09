@@ -1,0 +1,339 @@
+name: "scvi"
+namespace: "methods"
+version: "build_main"
+argument_groups:
+- name: "Arguments"
+  arguments:
+  - type: "file"
+    name: "--input"
+    label: "Dataset"
+    summary: "The cells to embed, with the sample each cell belongs to, but without\
+      \ the sample-level labels."
+    info:
+      format:
+        type: "anndata_zarr"
+        layers:
+        - type: "integer"
+          name: "counts"
+          description: "Raw counts"
+          required: true
+        - type: "double"
+          name: "normalized"
+          description: "Normalized counts"
+          required: true
+        obs:
+        - type: "string"
+          name: "sample_id"
+          description: "The sample each cell belongs to. Aggregations make one vector\
+            \ per sample."
+          required: true
+        - type: "string"
+          name: "batch"
+          description: "Batch information"
+          required: true
+        - type: "string"
+          name: "cell_type"
+          description: "Cell type information"
+          required: true
+        - type: "string"
+          name: "assay"
+          description: "The assay of each cell, as a CELLxGENE label (e.g. \"10x 3'\
+            \ v3\"). Optional; passed on\nfor foundation models that condition on\
+            \ the assay, such as TranscriptFormer and\nNicheformer. Methods must not\
+            \ use it as a sample-level signal.\n"
+          required: false
+        - type: "string"
+          name: "assay_ontology_term_id"
+          description: "The assay of each cell as an Experimental Factor Ontology\
+            \ (EFO) term id."
+          required: false
+        var:
+        - type: "boolean"
+          name: "hvg"
+          description: "Whether or not the feature is considered to be a 'highly variable\
+            \ gene'"
+          required: true
+        - type: "double"
+          name: "hvg_score"
+          description: "A ranking of the features by hvg."
+          required: true
+        - type: "string"
+          name: "feature_id"
+          description: "A database identifier for the feature, usually an ENSEMBL\
+            \ ID."
+          required: false
+        - type: "string"
+          name: "feature_name"
+          description: "A human-readable name for the feature, usually a gene symbol."
+          required: false
+        uns:
+        - type: "string"
+          name: "dataset_id"
+          description: "A unique identifier for the dataset"
+          required: true
+        - type: "string"
+          name: "normalization_id"
+          description: "Which normalization was used"
+          required: true
+        - name: "dataset_organism"
+          type: "string"
+          description: "The organism of the sample in the dataset."
+          required: false
+    example:
+    - "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/dataset.anndata.zarr"
+    must_exist: true
+    create_parent: true
+    required: true
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "file"
+    name: "--output"
+    label: "Cell embedding"
+    summary: "The embedding of each cell, as output by a method."
+    info:
+      format:
+        type: "anndata_zarr"
+        obsm:
+        - type: "double"
+          name: "X_emb"
+          description: "The embedding of each cell. The rows are the cells of the\
+            \ dataset, in the same order."
+          required: true
+        uns:
+        - type: "string"
+          name: "dataset_id"
+          description: "A unique identifier for the dataset"
+          required: true
+        - type: "string"
+          name: "normalization_id"
+          description: "Which normalization was used"
+          required: true
+        - type: "string"
+          name: "method_id"
+          description: "A unique identifier for the method"
+          required: true
+    example:
+    - "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/embedding.anndata.zarr"
+    must_exist: true
+    create_parent: true
+    required: true
+    direction: "output"
+    multiple: false
+    multiple_sep: ";"
+  - type: "integer"
+    name: "--n_hvg"
+    description: "Number of highly variable genes to use (ranked by var['hvg_score'])."
+    info: null
+    default:
+    - 2000
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "integer"
+    name: "--n_latent"
+    description: "Dimensionality of the latent space."
+    info: null
+    default:
+    - 30
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "integer"
+    name: "--max_epochs"
+    description: "Maximum number of training epochs. Defaults to scvi-tools' heuristic."
+    info: null
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "string"
+    name: "--batch_key"
+    description: "obs column to use as batch covariate. Set to an empty string for\
+      \ none."
+    info: null
+    default:
+    - "batch"
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+resources:
+- type: "python_script"
+  path: "script.py"
+  is_executable: true
+- type: "file"
+  path: "embedder_io.py"
+- type: "file"
+  path: "exit_codes.py"
+label: "scVI"
+summary: "Latent space of a scVI model trained on the dataset, as a non-foundation-model\
+  \ baseline."
+description: "A variational autoencoder is trained on the raw counts of the highly\n\
+  variable genes of each dataset, with the batch as a covariate. The mean of\nthe\
+  \ latent posterior is used as the cell embedding.\n"
+test_resources:
+- type: "python_script"
+  path: "run_and_check_output.py"
+  is_executable: true
+- type: "python_script"
+  path: "check_config.py"
+  is_executable: true
+- type: "file"
+  path: "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas"
+  dest: "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas"
+info:
+  preferred_normalization: "counts"
+  type: "method"
+  type_info:
+    label: "Method"
+    summary: "A method that embeds each cell."
+    description: "A method that embeds each cell of the dataset, for example a single-cell\n\
+      foundation model. The cell embeddings are then aggregated into one vector per\n\
+      sample by each of the aggregations.\n"
+status: "enabled"
+scope:
+  image: "public"
+  target: "public"
+repositories:
+- type: "github"
+  name: "openproblems"
+  repo: "openproblems-bio/openproblems"
+  tag: "build/main"
+license: "MIT"
+references:
+  doi:
+  - "10.1038/s41592-018-0229-2"
+links:
+  repository: "https://github.com/scverse/scvi-tools"
+  docker_registry: "ghcr.io"
+  documentation: "https://docs.scvi-tools.org/en/stable/user_guide/models/scvi.html"
+runners:
+- type: "executable"
+  id: "executable"
+  docker_setup_strategy: "ifneedbepullelsecachedbuild"
+- type: "nextflow"
+  id: "nextflow"
+  directives:
+    label:
+    - "midtime"
+    - "midmem"
+    - "lowcpu"
+    - "gpu"
+    tag: "$id"
+  auto:
+    simplifyInput: true
+    simplifyOutput: false
+    transcript: false
+    publish: false
+  config:
+    labels:
+      lowmem: "memory = 20.Gb"
+      midmem: "memory = 50.Gb"
+      highmem: "memory = 100.Gb"
+      lowcpu: "cpus = 5"
+      midcpu: "cpus = 15"
+      highcpu: "cpus = 30"
+      lowtime: "time = 1.h"
+      midtime: "time = 4.h"
+      hightime: "time = 8.h"
+      veryhightime: "time = 24.h"
+  debug: false
+  container: "docker"
+engines:
+- type: "docker"
+  id: "docker"
+  image: "openproblems/base_pytorch_nvidia:1"
+  namespace_separator: "/"
+  setup:
+  - type: "python"
+    user: false
+    packages:
+    - "scvi-tools>=1.2"
+    upgrade: true
+  - type: "docker"
+    env:
+    - "ANNDATA_AUTO_SHARD_ZARR_V3=1"
+    - "OMP_NUM_THREADS=4"
+    - "OPENBLAS_NUM_THREADS=4"
+    - "MKL_NUM_THREADS=4"
+    - "NUMBA_NUM_THREADS=4"
+  entrypoint: []
+  cmd: null
+build_info:
+  config: "src/methods/scvi/config.vsh.yaml"
+  runner: "executable"
+  engine: "docker"
+  output: "target/executable/methods/scvi"
+  executable: "target/executable/methods/scvi/scvi"
+  viash_version: "0.9.7"
+  git_commit: "755d946e252c123fbee596074a977c6509d17842"
+  git_remote: "https://github.com/openproblems-bio/task_spatial_foundation_models"
+package_config:
+  name: "task_spatial_foundation_models"
+  version: "build_main"
+  label: "Foundation model sample representations"
+  summary: "Evaluate how well sample-level representations, built by aggregating the\
+    \ cell embeddings of foundation models, capture clinical variables."
+  description: "Single-cell foundation models (scFMs) embed each cell of a dataset.\
+    \ Many clinical\nquestions, however, are asked at the level of a sample or a patient:\
+    \ the grade of a\ntumor, a diagnosis, or survival. Answering them with an scFM\
+    \ requires turning the cell\nembeddings of a sample into one sample-level representation.\n\
+    \nIn this task, each method embeds the cells of a dataset. Each aggregation then\
+    \ turns\nthe cell embeddings of every sample into one vector per sample, for example\
+    \ by\naveraging them. Each metric evaluates how well these sample vectors capture\
+    \ a\nsample-level variable that the methods never see. Every combination of method\
+    \ and\naggregation is evaluated, so that the benchmark tells which foundation\
+    \ models, and\nwhich ways of aggregating their embeddings, give the most informative\
+    \ sample\nrepresentations.\n"
+  info:
+    image: "thumbnail.svg"
+    test_resources:
+    - path: "lamin://openproblems-bio/openproblems-staging/artifact/NcNUHGCs1hm3sYJ70005"
+      dest: "resources_test/common/cxg_mouse_pancreas_atlas/dataset.anndata.zarr"
+    - path: "lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0001"
+      dest: "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas"
+      strip_prefix: "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/"
+    - path: "lamin://openproblems-bio/openproblems-staging/artifact/86dwEfcBOtqwT7jD0002"
+      dest: "resources_test/common/combat/dataset.anndata.zarr"
+    - path: "lamin://openproblems-bio/openproblems-staging/collection/VJpxhx6zo70n04B00000"
+      dest: "resources_test/task_spatial_foundation_models/combat"
+      strip_prefix: "resources_test/task_spatial_foundation_models/combat/"
+  repositories:
+  - type: "github"
+    name: "openproblems"
+    repo: "openproblems-bio/openproblems"
+    tag: "build/main"
+  viash_version: "0.9.7"
+  source: "src"
+  target: "target"
+  config_mods:
+  - ".runners[.type == \"nextflow\"].config.labels := { lowmem : \"memory = 20.Gb\"\
+    , midmem : \"memory = 50.Gb\", highmem : \"memory = 100.Gb\", lowcpu : \"cpus\
+    \ = 5\", midcpu : \"cpus = 15\", highcpu : \"cpus = 30\", lowtime : \"time = 1.h\"\
+    , midtime : \"time = 4.h\", hightime : \"time = 8.h\", veryhightime : \"time =\
+    \ 24.h\" }\n.engines[.type == \"docker\"].setup += { type: \"docker\", env: [\"\
+    ANNDATA_AUTO_SHARD_ZARR_V3=1\", \"OMP_NUM_THREADS=4\", \"OPENBLAS_NUM_THREADS=4\"\
+    , \"MKL_NUM_THREADS=4\", \"NUMBA_NUM_THREADS=4\"] }\n"
+  authors:
+  - name: "TODO"
+    roles:
+    - "author"
+    - "maintainer"
+    info:
+      github: "TODO"
+  keywords:
+  - "single-cell"
+  - "openproblems"
+  - "benchmark"
+  - "foundation models"
+  - "sample representation"
+  - "clinical variables"
+  license: "MIT"
+  organization: "openproblems-bio"
+  links:
+    repository: "https://github.com/openproblems-bio/task_spatial_foundation_models"
+    docker_registry: "ghcr.io"
+    issue_tracker: "https://github.com/openproblems-bio/task_spatial_foundation_models/issues"
