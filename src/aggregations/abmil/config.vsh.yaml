@@ -1,0 +1,79 @@
+__merge__: ../../api/comp_aggregation.yaml
+
+name: abmil
+label: AB-MIL
+summary: "Attention-based multiple instance learning: the cells of a sample pooled with an attention learned from the labels, of held-out halves of the donors."
+description: |
+  Attention-based multiple instance learning (AB-MIL) treats each sample as a bag of
+  cell embeddings. A network weighs each cell with a learned, gated attention, sums
+  the weighted embeddings into one vector per sample, and predicts the label of the
+  sample from it, all trained together on the labels.
+
+  Unlike the other aggregations, it learns from the labels. So for each split of the
+  solution (the donors split into two halves, stratified by label, repeated
+  `.uns["split_repeats"]` times), a model is trained on one half and embeds the other,
+  held-out half, whose labels it has not seen. For each split, the output keeps the
+  held-out samples, their embeddings and the labels the model predicts for them, in
+  `.uns["splits"]`. The metrics are computed within each held-out half from these, and
+  `balanced_accuracy_halves` scores the predictions. As the format needs one
+  representation per sample, `.obsm["X_emb"]` is the mean predicted probability of each
+  label over the splits in which the sample was held out; no metric uses it.
+
+  Each embedding dimension is standardized with the cells of the training half. At
+  most `--max_cells` random cells of a sample are used in each training step, and the
+  loss weighs the labels equally.
+references:
+  doi:
+    - 10.48550/arXiv.1802.04712
+
+info:
+  # see `run_benchmark`: it learns from the labels, so it gets the solution, and
+  # only the metrics of held-out halves are run on its output
+  supervised: true
+
+arguments:
+  - name: "--input_solution"
+    __merge__: ../../api/file_solution.yaml
+    required: true
+    direction: input
+  - name: "--epochs"
+    type: integer
+    default: 50
+    description: Number of passes over the training samples.
+  - name: "--max_cells"
+    type: integer
+    default: 1000
+    description: The maximum number of random cells of a sample in a training step.
+  - name: "--hidden_dim"
+    type: integer
+    default: 128
+    description: Number of dimensions of the attention network.
+  - name: "--learning_rate"
+    type: double
+    default: 0.0005
+    description: Learning rate of the Adam optimizer.
+  - name: "--weight_decay"
+    type: double
+    default: 0.0001
+    description: Weight decay of the Adam optimizer.
+  - name: "--seed"
+    type: integer
+    default: 0
+    description: A seed for the splits, the cells drawn and the initial weights.
+
+resources:
+  - type: python_script
+    path: script.py
+
+engines:
+  - type: docker
+    image: openproblems/base_pytorch_nvidia:1
+    setup:
+      - type: python
+        packages: [scikit-learn]
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [hightime, midmem, midcpu, gpu]

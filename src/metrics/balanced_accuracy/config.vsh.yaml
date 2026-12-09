@@ -9,8 +9,9 @@ info:
       summary: "How well a classifier trained on the other samples predicts the label of a sample, averaged over the labels."
       description: |
         The samples are split into folds with the same proportion of each label
-        (stratified cross-validation). A logistic regression is trained on the
-        standardized representations of the samples outside a fold and predicts the
+        (stratified cross-validation), the samples of a donor always in the same fold.
+        A logistic regression is trained on the standardized representations of the
+        samples outside a fold and predicts the
         labels of the samples in it. The balanced accuracy is the fraction of the
         samples of each label that is predicted correctly, averaged over the labels.
         The cross-validation is repeated with different splits, and the score is the
@@ -45,6 +46,7 @@ arguments:
 resources:
   - type: python_script
     path: script.py
+  - path: /src/utils/evaluation.py
 
 engines:
   - type: docker

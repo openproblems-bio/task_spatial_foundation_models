@@ -52,6 +52,7 @@ aggregations = [
   cell_type_mean_proportions,
   gloscope,
   mofa,
+  abmil,
   // only applies to the uce method
   pulsar
 ]
@@ -59,8 +60,14 @@ aggregations = [
 // construct list of metrics
 metrics = [
   balanced_accuracy,
+  balanced_accuracy_halves,
   knn_label,
-  knn_batch
+  knn_label_halves,
+  knn_batch,
+  knn_batch_halves,
+  knn_batch_excess,
+  knn_batch_excess_halves,
+  knn_covariates_halves
 ]
 
 // the file names of the outputs that can be stored with --store_steps
@@ -132,12 +139,18 @@ aggregation_filter = { id, state, comp ->
   input_check && method_check && capability_check && combination_check && allowed
 }
 
-// which metrics are run on a sample representation: the ones the user asked for,
-// and a metric of the technical variables (`info.requires_technical_covariates`)
-// only if the dataset has some that can be measured
+// which metrics are run on a sample representation: the ones the user asked for, and
+// only on datasets with what they need (`info.requires_*`): the halves of the samples,
+// technical variables that can be measured, or covariates. an aggregation that learns
+// from the labels (`info.supervised`), such as AB-MIL, only has representations of
+// held-out halves, which only some metrics use (`info.supports_supervised`)
 metric_filter = { id, state, comp ->
-  def technical_check = !comp.config.info.requires_technical_covariates ||
-    state.dataset_uns.technical_covariates
+  def info = comp.config.info
+  def requirements_check =
+    (!info.requires_splits || state.dataset_uns.split_repeats) &&
+    (!info.requires_technical_covariates || state.dataset_uns.technical_covariates) &&
+    (!info.requires_covariates || state.dataset_uns.covariates)
+  def supervised_check = !state.aggregation_supervised || info.supports_supervised
   def allowed = checkItemAllowed(
     comp.config.name,
     state.metrics_include,
@@ -146,7 +159,7 @@ metric_filter = { id, state, comp ->
     "metrics_exclude"
   )
 
-  technical_check && allowed
+  requirements_check && supervised_check && allowed
 }
 
 // the id of a run is the chain of steps that led to it:
@@ -368,13 +381,22 @@ workflow run_wf {
       filter: aggregation_filter,
       id: aggregation_run_id,
 
-      fromState: [
-        input_dataset: "method_input",
-        input_embedding: "method_output"
-      ],
+      // an aggregation that learns from the labels (`info.supervised`), such as
+      // AB-MIL, also gets the solution
+      fromState: { id, state, comp ->
+        def new_args = [
+          input_dataset: state.method_input,
+          input_embedding: state.method_output
+        ]
+        if (comp.config.info.supervised) {
+          new_args.input_solution = state.input_solution
+        }
+        new_args
+      },
       toState: { id, output, state, comp ->
         state + [
           aggregation_id: comp.config.name,
+          aggregation_supervised: comp.config.info.supervised ?: false,
           aggregation_run_id: id,
           aggregation_output: output.output
         ]

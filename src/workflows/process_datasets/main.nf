@@ -44,7 +44,9 @@ workflow run_wf {
         obs_sample: "obs_sample",
         obs_label: "obs_label",
         random_label: "random_label",
-        obs_technical: "obs_technical"
+        obs_technical: "obs_technical",
+        obs_donor: "obs_donor",
+        obs_covariates: "obs_covariates"
       ],
       toState: [
         output_dataset: "output_dataset",

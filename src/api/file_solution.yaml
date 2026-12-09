@@ -12,6 +12,12 @@ info:
           The sample-level variable to capture, e.g. the grade of a tumor. The rows
           are the samples, named as in `.obs["sample_id"]` of the dataset.
         required: true
+      - type: string
+        name: donor_id
+        description: |
+          The donor of each sample. Samples of the same donor are on the same side of
+          every split, and are never each other's neighbours in the metrics.
+        required: false
     uns:
       - type: string
         name: label_name
@@ -27,6 +33,23 @@ info:
           for the batch mixing metric. Each is a column of `.obs` with the value of each
           sample. Absent if there are none.
         multiple: true
+        required: false
+      - type: string
+        name: covariates
+        description: |
+          Other sample-level variables than the label, such as the grade of a tumor, for
+          `knn_covariates_halves`. Each is a column of `.obs`, with numbers for a
+          continuous variable and categories otherwise; missing values are NA. Absent if
+          there are none.
+        multiple: true
+        required: false
+      - type: integer
+        name: split_repeats
+        description: |
+          Number of times the donors were split into two halves, stratified by label:
+          `.obs["half_<r>"]` (0 or 1) is the half of each sample in repeat r. Each half is
+          held out once per repeat, for the `_halves` metrics and the aggregations that
+          learn from the labels.
         required: false
       - type: string
         name: dataset_id
