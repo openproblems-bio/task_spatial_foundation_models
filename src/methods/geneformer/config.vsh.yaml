@@ -1,0 +1,85 @@
+__merge__: ../../api/comp_fm_method.yaml
+
+name: geneformer
+label: Geneformer
+summary: Cell embeddings from Geneformer, a transformer pretrained on rank-value encoded transcriptomes.
+description: |
+  Geneformer is a foundation transformer model pretrained on a large-scale
+  corpus of single-cell transcriptomes. Each cell is encoded as its genes
+  ranked by normalised expression; the cell embedding is the mean of the gene
+  token embeddings (or the CLS token). Ported from task_batch_integration,
+  including the cell-order fix (PR #130) and the V2 models (PR #131).
+references:
+  doi:
+    - 10.1038/s41586-023-06139-9
+    - 10.1101/2024.08.16.608180
+links:
+  documentation: https://geneformer.readthedocs.io/en/latest/index.html
+  repository: https://huggingface.co/ctheodoris/Geneformer
+
+info:
+  preferred_normalization: counts
+  variants:
+    geneformer_v2_104m:
+      model: Geneformer-V2-104M
+    geneformer_v2_316m:
+      model: Geneformer-V2-316M
+    geneformer_12L_95M_i4096:
+      model: gf-12L-95M-i4096
+
+arguments:
+  - name: --model
+    type: string
+    description: Geneformer model to use.
+    choices:
+      - Geneformer-V2-104M
+      - Geneformer-V2-316M
+      - gf-6L-30M-i2048
+      - gf-12L-30M-i2048
+      - gf-12L-95M-i4096
+      - gf-20L-95M-i4096
+    default: Geneformer-V2-104M
+  - name: --emb_mode
+    type: string
+    description: |
+      How to derive the cell embedding. `cell` averages the gene token
+      embeddings, `cls` uses the CLS token, which the 30M models don't have.
+    choices: [cell, cls]
+    default: cell
+  - name: --forward_batch_size
+    type: integer
+    description: Number of cells per forward pass when extracting embeddings.
+    default: 100
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/utils/embedder_io.py
+  - path: /src/utils/exit_codes.py
+
+engines:
+  - type: docker
+    image: openproblems/base_pytorch_nvidia:1
+    setup:
+      - type: python
+        pip:
+          - pyarrow<15.0.0a0,>=14.0.1
+          # Geneformer indexes Series by position with [], which pandas 3 reads as labels
+          - pandas<3
+          - huggingface_hub
+      # Pin the code to the same revision as the V2 weights. Skip LFS so the
+      # image does not carry every checkpoint in the repo; weights are fetched
+      # at run time with hf_hub_download.
+      - type: docker
+        env:
+          - GIT_LFS_SKIP_SMUDGE=1
+        run: |
+          git clone https://huggingface.co/ctheodoris/Geneformer.git /opt/Geneformer && \
+            cd /opt/Geneformer && git checkout 1f7fbae4e469a5f4f1af8c111a529cfe1b3829f5 && \
+            pip install --no-cache-dir /opt/Geneformer "transformers<5"
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [hightime, highmem, midcpu, biggpu]

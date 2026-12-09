@@ -1,0 +1,84 @@
+__merge__: ../../api/comp_fm_method.yaml
+
+name: transcriptformer
+label: TranscriptFormer
+summary: Cell embeddings from TranscriptFormer, a generative cross-species model of genes and their counts.
+description: |
+  TranscriptFormer is an autoregressive transformer that jointly models the
+  genes in a cell and their counts, trained on up to 112 million cells from 12
+  species. Each gene is tokenised by an ESM-2 protein embedding, and the cell
+  is conditioned on its assay. The cell embedding is the mean of the
+  last-layer gene representations. Runs the official `transcriptformer
+  inference` CLI on raw counts with Ensembl gene IDs.
+references:
+  doi:
+    - 10.1101/2025.04.25.650731
+links:
+  documentation: https://github.com/czi-ai/transcriptformer#readme
+  repository: https://github.com/czi-ai/transcriptformer
+
+info:
+  preferred_normalization: counts
+  variants:
+    transcriptformer_sapiens:
+      model_name: tf_sapiens
+    transcriptformer_exemplar:
+      model_name: tf_exemplar
+    transcriptformer_metazoa:
+      model_name: tf_metazoa
+
+arguments:
+  - name: --model_name
+    type: string
+    description: |
+      Checkpoint to use. tf_sapiens (human only, 1.8 GB), tf_exemplar (human,
+      mouse and three model organisms, 4.1 GB) or tf_metazoa (12 species, 6.3 GB).
+    choices: [tf_sapiens, tf_exemplar, tf_metazoa]
+    default: tf_sapiens
+  - name: --model
+    type: file
+    description: |
+      Directory, .zip or .tar.gz with an extracted TranscriptFormer checkpoint
+      (config.json, model_weights.pt, vocabs/). If not given, --model_name is
+      downloaded from the public CZI bucket.
+    required: false
+  - name: --batch_size
+    type: integer
+    default: 8
+    description: Cells per forward pass. Lower to 1-4 on a 16 GB GPU.
+  - name: --clip_counts
+    type: integer
+    default: 30
+    description: Counts above this value are clipped, as during training.
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/utils/embedder_io.py
+  - path: /src/utils/exit_codes.py
+
+engines:
+  - type: docker
+    image: openproblems/base_pytorch_nvidia:1
+    setup:
+      # TranscriptFormer pins exact versions (torch 2.5.1, anndata 0.11.4, ...),
+      # so its CLI gets its own venv, outside PATH. The script itself runs in the
+      # image's Python and calls the CLI through TRANSCRIPTFORMER_BIN. The PyPI
+      # torch wheel bundles CUDA 12, so it doesn't depend on the image's CUDA 13.
+      - type: docker
+        env:
+          - TRANSCRIPTFORMER_BIN=/opt/transcriptformer/bin/transcriptformer
+          # the base image points triton at CUDA 13's ptxas, which triton 3.1 (torch
+          # 2.5.1) can't parse; use the CUDA 12 ptxas it bundles (as in BI#112)
+          - TRITON_PTXAS_PATH=/opt/transcriptformer/lib/python3.11/site-packages/triton/backends/nvidia/bin/ptxas
+          - UV_PYTHON_INSTALL_DIR=/opt/uv-python
+        run: |
+          pip install --no-cache-dir uv && \
+            uv venv --python 3.11 /opt/transcriptformer && \
+            VIRTUAL_ENV=/opt/transcriptformer uv pip install --no-cache transcriptformer==0.6.1 setuptools
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [hightime, highmem, midcpu, biggpu]

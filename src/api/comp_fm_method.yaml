@@ -1,0 +1,13 @@
+__merge__: base_method.yaml
+# Foundation-model methods are tested on the human COMBAT test dataset by
+# check_method_output.py, which also checks that the embedding rows are in the
+# same order as the input cells. It counts a non-applicable exit (99) as a
+# skip, and skips methods with a gpu label on machines without a GPU (e.g. the
+# CPU-only GitHub Actions runners). run_and_check_output can't do either.
+test_resources:
+  - type: python_script
+    path: /common/component_tests/check_config.py
+  - type: python_script
+    path: /src/utils/check_method_output.py
+  - path: /resources_test/task_spatial_foundation_models/combat
+    dest: resources_test/task_spatial_foundation_models/combat

@@ -1,0 +1,58 @@
+__merge__: ../../api/comp_fm_method.yaml
+
+name: stack
+label: Stack
+summary: Cell embeddings from Arc Institute's Stack, which embeds sets of 256 cells together in context.
+description: |
+  Stack is a single-cell foundation model that processes a set of 256 cells
+  at once, so each cell's embedding depends on the other cells in its set.
+  Cells of one sample are embedded together, as its authors recommend: each
+  sample's cells are shuffled with a fixed seed and split into consecutive
+  sets of 256. Raw counts of 15,012 genes, matched by symbol, are
+  log1p-transformed by the model; the 1,600-dimensional output of its last
+  attention layer is the cell embedding. Model weights and outputs are under
+  the Arc Research Institute non-commercial license.
+references:
+  doi:
+    - 10.64898/2026.01.09.698608
+links:
+  documentation: https://github.com/ArcInstitute/stack#readme
+  repository: https://github.com/ArcInstitute/stack
+
+info:
+  preferred_normalization: counts
+
+arguments:
+  - name: --batch_size
+    type: integer
+    default: 8
+    description: Number of 256-cell sets per forward pass.
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/utils/embedder_io.py
+  - path: /src/utils/exit_codes.py
+
+engines:
+  - type: docker
+    image: openproblems/base_pytorch_nvidia:1
+    setup:
+      # arc-stack leaves its dependencies unpinned; torch is pinned to a CUDA 12
+      # build (newer PyPI wheels need a CUDA 13 driver)
+      - type: docker
+        env:
+          - VIRTUAL_ENV=/opt/venv
+          - PATH=/opt/venv/bin:$PATH
+          - UV_PYTHON_INSTALL_DIR=/opt/uv-python
+        run: |
+          pip install --no-cache-dir uv && \
+            uv venv --python 3.12 /opt/venv && \
+            uv pip install --no-cache arc-stack==0.1.3 torch==2.8.0 scvi-tools==1.4.2 huggingface_hub scikit-learn \
+              "openproblems @ git+https://github.com/openproblems-bio/core#subdirectory=packages/python/openproblems"
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [midtime, highmem, midcpu, gpu]
