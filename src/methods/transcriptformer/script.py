@@ -110,6 +110,10 @@ subprocess.run(
         "--output-path", output_dir,
         "--output-filename", "embeddings.h5ad",
         "--batch-size", str(par["batch_size"]),
+        # read cells from disk one at a time instead of densifying the whole matrix:
+        # the default loader was killed at 100 GB on 189k cells (CRC atlas). Same
+        # tokenisation; only the outlier and min-genes filters, both off here, differ
+        "--oom-dataloader",
         "--clip-counts", str(par["clip_counts"]),
         "--gene-col-name", "ensembl_id",
         "--use-raw", "False",
