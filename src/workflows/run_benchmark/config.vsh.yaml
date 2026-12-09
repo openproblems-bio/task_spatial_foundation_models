@@ -266,6 +266,7 @@ dependencies:
   - name: metrics/direction_probe
   - name: metrics/split_half_rank_halves
   - name: metrics/invariance_cells_halves
+  - name: metrics/permanova
 
 runners:
   - type: nextflow
