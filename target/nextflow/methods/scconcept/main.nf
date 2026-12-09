@@ -3417,7 +3417,7 @@ meta = [
     "engine" : "docker",
     "output" : "target/nextflow/methods/scconcept",
     "viash_version" : "0.9.7",
-    "git_commit" : "bcad25eb5e17099a845e773a9685b63799fce6b0",
+    "git_commit" : "3254c91213368f7c01f88e2d65c9caf56f4a7a70",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_foundation_models"
   },
   "package_config" : {
@@ -3503,6 +3503,7 @@ def innerWorkflowFactory(args) {
   def rawScript = '''set -e
 tempscript=".viash_script.py"
 cat > "$tempscript" << VIASHMAIN
+import glob
 import os
 import sys
 import tempfile
@@ -3584,7 +3585,8 @@ else:
     snapshot_download(
         repo_id=HF_REPO,
         revision=HF_REVISION,
-        allow_patterns=[f"{par['model_name']}/*", "config.yaml"],
+        # escape the model name: the 170M names contain [...], a character class in patterns
+        allow_patterns=[f"{glob.escape(par['model_name'])}/*", "config.yaml"],
         local_dir=cache_dir,
     )
 print(f"Model files: {os.listdir(os.path.join(cache_dir, par['model_name']))}", flush=True)

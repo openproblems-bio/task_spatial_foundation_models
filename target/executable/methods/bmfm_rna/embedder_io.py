@@ -16,10 +16,32 @@ def read_dataset(path):
     # layers: from anndata 0.13 on, X then still points at the deleted layer.
     return ad.AnnData(
         X=adata.layers["counts"],
-        obs=adata.obs,
-        var=adata.var,
+        obs=_plain_strings(adata.obs),
+        var=_plain_strings(adata.var),
         uns=dict(adata.uns),
     )
+
+
+def _plain_strings(df):
+    """Store string indices and columns as plain Python strings (object dtype).
+
+    Datasets written with pandas 3 hold nullable strings, which the older anndata in
+    some images refuses to write into the intermediate files of a method (e.g. UCE's
+    and Geneformer's h5ad inputs). Categorical columns keep their categories as
+    plain strings too.
+    """
+    df = df.copy()
+    df.index = pd.Index(df.index.astype(str), dtype=object)
+    for column in df.columns:
+        values = df[column]
+        if isinstance(values.dtype, pd.CategoricalDtype):
+            if pd.api.types.is_string_dtype(values.cat.categories.dtype):
+                df[column] = values.cat.rename_categories(
+                    pd.Index(values.cat.categories.astype(str), dtype=object)
+                )
+        elif pd.api.types.is_string_dtype(values.dtype):
+            df[column] = values.astype(object)
+    return df
 
 
 def write_embedding(adata, embedding, method_id, path):

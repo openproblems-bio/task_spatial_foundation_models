@@ -459,9 +459,9 @@ ENV OPENBLAS_NUM_THREADS=4
 ENV MKL_NUM_THREADS=4
 ENV NUMBA_NUM_THREADS=4
 LABEL org.opencontainers.image.description="Companion container for running component methods scconcept"
-LABEL org.opencontainers.image.created="2026-12-09T08:55:11Z"
+LABEL org.opencontainers.image.created="2026-12-09T10:55:52Z"
 LABEL org.opencontainers.image.source="https://github.com/theislab/scConcept"
-LABEL org.opencontainers.image.revision="bcad25eb5e17099a845e773a9685b63799fce6b0"
+LABEL org.opencontainers.image.revision="3254c91213368f7c01f88e2d65c9caf56f4a7a70"
 LABEL org.opencontainers.image.version="build_main"
 
 VIASHDOCKER
@@ -1146,6 +1146,7 @@ function interrupt {
 trap clean_up EXIT
 trap interrupt INT SIGINT
 cat > "\$tempscript" << 'VIASHMAIN'
+import glob
 import os
 import sys
 import tempfile
@@ -1227,7 +1228,8 @@ else:
     snapshot_download(
         repo_id=HF_REPO,
         revision=HF_REVISION,
-        allow_patterns=[f"{par['model_name']}/*", "config.yaml"],
+        # escape the model name: the 170M names contain [...], a character class in patterns
+        allow_patterns=[f"{glob.escape(par['model_name'])}/*", "config.yaml"],
         local_dir=cache_dir,
     )
 print(f"Model files: {os.listdir(os.path.join(cache_dir, par['model_name']))}", flush=True)

@@ -3433,7 +3433,7 @@ meta = [
     "engine" : "docker",
     "output" : "target/nextflow/methods/scprint2",
     "viash_version" : "0.9.7",
-    "git_commit" : "bcad25eb5e17099a845e773a9685b63799fce6b0",
+    "git_commit" : "3254c91213368f7c01f88e2d65c9caf56f4a7a70",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_foundation_models"
   },
   "package_config" : {
