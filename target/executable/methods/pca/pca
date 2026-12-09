@@ -451,9 +451,9 @@ ENV OPENBLAS_NUM_THREADS=4
 ENV MKL_NUM_THREADS=4
 ENV NUMBA_NUM_THREADS=4
 LABEL org.opencontainers.image.description="Companion container for running component methods pca"
-LABEL org.opencontainers.image.created="2026-12-08T16:53:13Z"
+LABEL org.opencontainers.image.created="2026-12-09T08:42:45Z"
 LABEL org.opencontainers.image.source="https://github.com/scverse/scanpy"
-LABEL org.opencontainers.image.revision="3f7fce64ecf15d88bd82c523e6c9197ab9a3b8a4"
+LABEL org.opencontainers.image.revision="1d8450ccd91181f336c1fd8d02a457b3b8c58c67"
 LABEL org.opencontainers.image.version="build_main"
 
 VIASHDOCKER

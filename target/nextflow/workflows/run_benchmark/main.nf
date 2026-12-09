@@ -3172,6 +3172,13 @@ meta = [
                 },
                 {
                   "type" : "string",
+                  "name" : "technical_covariates",
+                  "description" : "The technical variables of the samples that can be measured, such as `assay`,\nfor the batch mixing metric. Each is a column of `.obs` with the value of each\nsample. Absent if there are none.\n",
+                  "multiple" : true,
+                  "required" : false
+                },
+                {
+                  "type" : "string",
                   "name" : "dataset_id",
                   "description" : "A unique identifier for the dataset",
                   "required" : true
@@ -3449,6 +3456,12 @@ meta = [
       }
     },
     {
+      "name" : "control_methods/technical_variables",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
       "name" : "methods/pca",
       "repository" : {
         "type" : "local"
@@ -3504,6 +3517,18 @@ meta = [
     },
     {
       "name" : "metrics/balanced_accuracy",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
+      "name" : "metrics/knn_label",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
+      "name" : "metrics/knn_batch",
       "repository" : {
         "type" : "local"
       }
@@ -3565,7 +3590,7 @@ meta = [
     "engine" : "native",
     "output" : "target/nextflow/workflows/run_benchmark",
     "viash_version" : "0.9.7",
-    "git_commit" : "3f7fce64ecf15d88bd82c523e6c9197ab9a3b8a4",
+    "git_commit" : "1d8450ccd91181f336c1fd8d02a457b3b8c58c67",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_foundation_models"
   },
   "package_config" : {
@@ -3649,6 +3674,7 @@ include { process_task_results } from "${meta.root_dir}/dependencies/github/open
 include { pseudobulk } from "${meta.resources_dir}/../../../nextflow/data_processors/pseudobulk/main.nf"
 include { no_information } from "${meta.resources_dir}/../../../nextflow/control_methods/no_information/main.nf"
 include { true_label_embedding } from "${meta.resources_dir}/../../../nextflow/control_methods/true_label_embedding/main.nf"
+include { technical_variables } from "${meta.resources_dir}/../../../nextflow/control_methods/technical_variables/main.nf"
 include { pca } from "${meta.resources_dir}/../../../nextflow/methods/pca/main.nf"
 include { cell_type_proportions } from "${meta.resources_dir}/../../../nextflow/methods/cell_type_proportions/main.nf"
 include { hvg_expression } from "${meta.resources_dir}/../../../nextflow/methods/hvg_expression/main.nf"
@@ -3659,6 +3685,8 @@ include { cell_type_mean_proportions } from "${meta.resources_dir}/../../../next
 include { gloscope } from "${meta.resources_dir}/../../../nextflow/aggregations/gloscope/main.nf"
 include { mofa } from "${meta.resources_dir}/../../../nextflow/aggregations/mofa/main.nf"
 include { balanced_accuracy } from "${meta.resources_dir}/../../../nextflow/metrics/balanced_accuracy/main.nf"
+include { knn_label } from "${meta.resources_dir}/../../../nextflow/metrics/knn_label/main.nf"
+include { knn_batch } from "${meta.resources_dir}/../../../nextflow/metrics/knn_batch/main.nf"
 
 // inner workflow
 // user-provided Nextflow code
@@ -3675,6 +3703,7 @@ workflow auto {
 methods = [
   no_information,
   true_label_embedding,
+  technical_variables,
   pca,
   cell_type_proportions,
   hvg_expression
@@ -3692,7 +3721,9 @@ aggregations = [
 
 // construct list of metrics
 metrics = [
-  balanced_accuracy
+  balanced_accuracy,
+  knn_label,
+  knn_batch
 ]
 
 // the file names of the outputs that can be stored with --store_steps
@@ -3745,15 +3776,21 @@ aggregation_filter = { id, state, comp ->
   input_check && method_check && allowed
 }
 
-// which metrics are run on a sample representation: the ones the user asked for
+// which metrics are run on a sample representation: the ones the user asked for,
+// and a metric of the technical variables (`info.requires_technical_covariates`)
+// only if the dataset has some that can be measured
 metric_filter = { id, state, comp ->
-  checkItemAllowed(
+  def technical_check = !comp.config.info.requires_technical_covariates ||
+    state.dataset_uns.technical_covariates
+  def allowed = checkItemAllowed(
     comp.config.name,
     state.metrics_include,
     state.metrics_exclude,
     "metrics_include",
     "metrics_exclude"
   )
+
+  technical_check && allowed
 }
 
 // the id of a run is the chain of steps that led to it:

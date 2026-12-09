@@ -3305,6 +3305,13 @@ meta = [
                 },
                 {
                   "type" : "string",
+                  "name" : "technical_covariates",
+                  "description" : "The technical variables of the samples that can be measured, such as `assay`,\nfor the batch mixing metric. Each is a column of `.obs` with the value of each\nsample. Absent if there are none.\n",
+                  "multiple" : true,
+                  "required" : false
+                },
+                {
+                  "type" : "string",
                   "name" : "dataset_id",
                   "description" : "A unique identifier for the dataset",
                   "required" : true
@@ -3399,6 +3406,19 @@ meta = [
           "required" : false,
           "direction" : "input",
           "multiple" : false,
+          "multiple_sep" : ";"
+        },
+        {
+          "type" : "string",
+          "name" : "--obs_technical",
+          "description" : "The .obs columns with technical variables, such as the sequencing technology or\nthe source dataset, for the batch mixing metric. The value of each sample is\nwritten to the solution if the variable can be measured: if at least two of its\nvalues have at least 2 samples each. Missing columns are skipped.\n",
+          "default" : [
+            "assay",
+            "dataset_id"
+          ],
+          "required" : false,
+          "direction" : "input",
+          "multiple" : true,
           "multiple_sep" : ";"
         },
         {
@@ -3532,7 +3552,7 @@ meta = [
     "engine" : "docker",
     "output" : "target/nextflow/data_processors/process_dataset",
     "viash_version" : "0.9.7",
-    "git_commit" : "3f7fce64ecf15d88bd82c523e6c9197ab9a3b8a4",
+    "git_commit" : "1d8450ccd91181f336c1fd8d02a457b3b8c58c67",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_foundation_models"
   },
   "package_config" : {
@@ -3634,6 +3654,7 @@ par = {
   'obs_sample': $( if [ ! -z ${VIASH_PAR_OBS_SAMPLE+x} ]; then echo "r'${VIASH_PAR_OBS_SAMPLE//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
   'obs_label': $( if [ ! -z ${VIASH_PAR_OBS_LABEL+x} ]; then echo "r'${VIASH_PAR_OBS_LABEL//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
   'random_label': $( if [ ! -z ${VIASH_PAR_RANDOM_LABEL+x} ]; then echo "r'${VIASH_PAR_RANDOM_LABEL//\\'/\\'\\"\\'\\"r\\'}'.lower() == 'true'"; else echo None; fi ),
+  'obs_technical': $( if [ ! -z ${VIASH_PAR_OBS_TECHNICAL+x} ]; then echo "r'${VIASH_PAR_OBS_TECHNICAL//\\'/\\'\\"\\'\\"r\\'}'.split(';')"; else echo None; fi ),
   'seed': $( if [ ! -z ${VIASH_PAR_SEED+x} ]; then echo "int(r'${VIASH_PAR_SEED//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi )
 }
 meta = {
@@ -3726,6 +3747,30 @@ if (counts < 2).any():
     flush=True,
   )
 
+print(">> Find the technical variables that can be measured", flush=True)
+technical = {}
+for column in par["obs_technical"] or []:
+  if column not in adata.obs:
+    print(f"{column}: not in the dataset, skipped", flush=True)
+    continue
+  # the value of each sample, joined with "+" in the rare case that its cells differ
+  values = (
+    pd.DataFrame({"sample": sample_id.to_numpy(), "value": adata.obs[column].astype(str).to_numpy()})
+    .groupby("sample")["value"]
+    .agg(lambda v: "+".join(sorted(set(v))))
+    .reindex(samples)
+  )
+  counts_per_value = values.value_counts()
+  # the neighbours of a sample can only carry a value that other samples share
+  measurable = (counts_per_value >= 2).sum() >= 2
+  print(
+    f"{column}: samples per value {counts_per_value.to_dict()}"
+    + ("" if measurable else ", not measurable: fewer than two values have at least 2 samples"),
+    flush=True,
+  )
+  if measurable:
+    technical[column] = values
+
 print(">> Create the dataset", flush=True)
 output_dataset = subset_h5ad_by_format(adata, config, "output_dataset")
 
@@ -3735,10 +3780,18 @@ solution_spec = next(
 )
 solution_uns_names = [field["name"] for field in solution_spec["info"]["format"]["uns"]]
 output_solution = ad.AnnData(
-  obs=pd.DataFrame({"label": pd.Categorical(label.to_numpy())}, index=pd.Index(samples)),
+  obs=pd.DataFrame(
+    {
+      "label": pd.Categorical(label.to_numpy()),
+      **{column: pd.Categorical(values.to_numpy()) for column, values in technical.items()},
+    },
+    index=pd.Index(samples),
+  ),
   uns={name: adata.uns[name] for name in solution_uns_names if name in adata.uns},
 )
 output_solution.uns["label_name"] = label_name
+if technical:
+  output_solution.uns["technical_covariates"] = list(technical)
 print("solution:", output_solution, flush=True)
 
 print(">> Write data", flush=True)

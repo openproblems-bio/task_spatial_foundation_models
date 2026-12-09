@@ -3218,6 +3218,19 @@ meta = [
           "direction" : "input",
           "multiple" : false,
           "multiple_sep" : ";"
+        },
+        {
+          "type" : "string",
+          "name" : "--obs_technical",
+          "description" : "The .obs columns with technical variables of the samples, for the batch mixing metric.",
+          "default" : [
+            "assay",
+            "dataset_id"
+          ],
+          "required" : false,
+          "direction" : "input",
+          "multiple" : true,
+          "multiple_sep" : ";"
         }
       ]
     },
@@ -3346,6 +3359,13 @@ meta = [
                   "name" : "label_name",
                   "description" : "What `.obs[\\"label\\"]` holds: the name of the column of the common dataset it\nwas taken from, or `random_split` for a placeholder label that splits the\nsamples at random into two groups.\n",
                   "required" : true
+                },
+                {
+                  "type" : "string",
+                  "name" : "technical_covariates",
+                  "description" : "The technical variables of the samples that can be measured, such as `assay`,\nfor the batch mixing metric. Each is a column of `.obs` with the value of each\nsample. Absent if there are none.\n",
+                  "multiple" : true,
+                  "required" : false
                 },
                 {
                   "type" : "string",
@@ -3501,7 +3521,7 @@ meta = [
     "engine" : "native",
     "output" : "target/nextflow/workflows/process_datasets",
     "viash_version" : "0.9.7",
-    "git_commit" : "3f7fce64ecf15d88bd82c523e6c9197ab9a3b8a4",
+    "git_commit" : "1d8450ccd91181f336c1fd8d02a457b3b8c58c67",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_foundation_models"
   },
   "package_config" : {
@@ -3630,7 +3650,8 @@ workflow run_wf {
         input: "dataset",
         obs_sample: "obs_sample",
         obs_label: "obs_label",
-        random_label: "random_label"
+        random_label: "random_label",
+        obs_technical: "obs_technical"
       ],
       toState: [
         output_dataset: "output_dataset",

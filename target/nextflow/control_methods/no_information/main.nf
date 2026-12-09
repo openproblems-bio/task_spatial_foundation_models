@@ -3172,6 +3172,13 @@ meta = [
                 },
                 {
                   "type" : "string",
+                  "name" : "technical_covariates",
+                  "description" : "The technical variables of the samples that can be measured, such as `assay`,\nfor the batch mixing metric. Each is a column of `.obs` with the value of each\nsample. Absent if there are none.\n",
+                  "multiple" : true,
+                  "required" : false
+                },
+                {
+                  "type" : "string",
                   "name" : "dataset_id",
                   "description" : "A unique identifier for the dataset",
                   "required" : true
@@ -3419,7 +3426,7 @@ meta = [
     "engine" : "docker",
     "output" : "target/nextflow/control_methods/no_information",
     "viash_version" : "0.9.7",
-    "git_commit" : "3f7fce64ecf15d88bd82c523e6c9197ab9a3b8a4",
+    "git_commit" : "1d8450ccd91181f336c1fd8d02a457b3b8c58c67",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_foundation_models"
   },
   "package_config" : {

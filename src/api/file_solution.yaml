@@ -21,6 +21,14 @@ info:
           samples at random into two groups.
         required: true
       - type: string
+        name: technical_covariates
+        description: |
+          The technical variables of the samples that can be measured, such as `assay`,
+          for the batch mixing metric. Each is a column of `.obs` with the value of each
+          sample. Absent if there are none.
+        multiple: true
+        required: false
+      - type: string
         name: dataset_id
         description: "A unique identifier for the dataset"
         required: true
