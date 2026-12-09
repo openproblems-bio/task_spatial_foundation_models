@@ -39,8 +39,11 @@ argument_groups:
           `paramset_name` is the name of the aggregation, preceded by the name of the
           method's parameter set if it has one (`<paramset_name>.<aggregation_id>`).
           A method run on the pseudobulk input (see `--pseudobulk`) is reported as
-          `pseudobulk` instead of an aggregation, and a method with a single
-          aggregation in `info.aggregations`, such as a control, without one.
+          `pseudobulk` instead of an aggregation (`pseudobulk.<aggregation_id>` for one
+          other than the mean), on the cell type pseudobulk (see
+          `--cell_type_pseudobulk`) as `cell_type_pseudobulk.<aggregation_id>`, and a
+          method with a single aggregation in `info.aggregations`, such as a control,
+          without one.
           The runs of the methods themselves are not listed in `runs.yaml`: a method
           that failed shows up as failed runs of its aggregations.
         default: results
@@ -86,8 +89,17 @@ argument_groups:
           Also run every method on the pseudobulk version of each dataset (one profile
           per sample, the sum of the counts of its cells), made by
           `data_processors/pseudobulk`. As each sample is then a single profile, only
-          the mean is taken as its aggregation. The controls, and methods with
-          `info.pseudobulk: false`, are not run on it.
+          the mean and model-based aggregations such as pulsar are taken. The
+          controls, and methods with `info.pseudobulk: false`, are not run on it.
+      - name: "--cell_type_pseudobulk"
+        type: boolean
+        default: true
+        description: |
+          Also run every method on the pseudobulk of each cell type in each sample
+          (with at least 10 cells), made by `data_processors/pseudobulk`. The
+          profiles of a sample are aggregated by their mean, and by
+          `cell_type_mean_proportions`, with the proportions of their cells. The
+          controls, and methods with `info.pseudobulk: false`, are not run on it.
   - name: Method filtering
     description: |
       Use these arguments to filter methods by name. By default, all methods are

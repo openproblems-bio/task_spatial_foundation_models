@@ -16,6 +16,10 @@ description: |
   dataset. The representation has (number of dimensions + 1) x number of cell types
   dimensions.
 
+  On the cell type pseudobulk input, where each row is a cell type of a sample, each
+  row counts as the number of cells it sums (`.obs["n_cells"]`), so that the
+  proportions are those of the cells.
+
 resources:
   - type: python_script
     path: script.py
