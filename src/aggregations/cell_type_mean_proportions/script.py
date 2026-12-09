@@ -25,15 +25,18 @@ type_codes, cell_types = pd.factorize(dataset.obs["cell_type"].astype(str), sort
 X = np.asarray(embedding.obsm["X_emb"], dtype=np.float64)
 n_samples, n_types, n_dims = len(samples), len(cell_types), X.shape[1]
 
+# on a pseudobulk input, each row sums `n_cells` cells, and counts that many times
+weights = dataset.obs["n_cells"].to_numpy(dtype=np.float64) if "n_cells" in dataset.obs else np.ones(len(X))
+
 sums = np.zeros((n_samples, n_types, n_dims))
-np.add.at(sums, (codes, type_codes), X)
+np.add.at(sums, (codes, type_codes), X * weights[:, None])
 counts = np.zeros((n_samples, n_types))
-np.add.at(counts, (codes, type_codes), 1)
+np.add.at(counts, (codes, type_codes), weights)
 
 # a cell type that a sample lacks gets the mean of that cell type over all cells
 type_means = np.zeros((n_types, n_dims))
-np.add.at(type_means, type_codes, X)
-type_means /= np.bincount(type_codes, minlength=n_types)[:, None]
+np.add.at(type_means, type_codes, X * weights[:, None])
+type_means /= np.bincount(type_codes, weights=weights, minlength=n_types)[:, None]
 means = np.where(
   counts[:, :, None] > 0,
   sums / np.maximum(counts, 1)[:, :, None],

@@ -55,3 +55,17 @@
   `knn_batch` only runs on datasets that have some. The control `technical_variables`
   embeds each cell by the technical variables of its sample, so that it marks the worst
   end of the batch mixing scale.
+
+* `run_benchmark` also runs every method on the pseudobulk of each cell type in each
+  sample (`data_processors/pseudobulk --by_cell_type`, at least 10 cells), aggregated by
+  the mean and by `cell_type_mean_proportions`, which weighs each profile by its number
+  of cells; reported as `cell_type_pseudobulk.<aggregation>`. Both pseudobulk inputs keep
+  the assay of each profile.
+
+* `run_benchmark`: `aggregation_methods.yaml` (or `--aggregation_methods`) lists the
+  methods each aggregation runs on: `gloscope` and `mofa` only run on the reference
+  methods `pca`, `hvg_expression`, `scvi`, `scgpt`, `geneformer` and `uce`. An
+  aggregation that can only take some methods' embeddings lists them in its config
+  (`info.methods`), as `pulsar` does for `uce`, replacing the fixed pairing of the two
+  in the workflow. The test benchmark scripts only run the controls, the baselines,
+  `scvi`, `scgpt` and `geneformer`.
