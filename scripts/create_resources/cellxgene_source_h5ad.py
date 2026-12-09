@@ -166,6 +166,40 @@ DATASETS = [
       "MSI samples come from fewer studies than MSS samples."
     ),
   },
+  {
+    "id": "cellxgene_census/luca_stage",
+    "cellxgene_dataset_id": "1e6a6ef9-7ec9-4c90-bbfb-2ad3c3165fd1",
+    "counts": "raw/X",
+    "obs_sample": "sample",
+    "obs_label": "tumor_stage",
+    "obs_batch": ["dataset"],
+    # primary tumours with a known stage; without the sub-datasets of sorted cells (Guo et al. 2018:
+    # T cells only; Leader et al. 2021: sorted or CD2-enriched), whose composition is set by the sorting
+    "obs_filter": (
+      "origin == 'tumor_primary' and tumor_stage in ['early', 'advanced'] and dataset not in "
+      "['Guo_Zhang_2018', 'Leader_Merad_2021_10x_3p_v1_sort', 'Leader_Merad_2021_10x_3p_v2_sort', "
+      "'Leader_Merad_2021_10x_5p_v1_CD2']"
+    ),
+    "keep_obs": [
+      "study", "dataset", "platform", "origin", "origin_fine", "tumor_stage", "uicc_stage", "ever_smoker",
+      "age", "EGFR_mutation", "KRAS_mutation", "TP53_mutation", "ALK_mutation", "BRAF_mutation",
+      "ROS_mutation", "ERBB2_mutation", "ann_coarse", "ann_fine", "cell_type_major", "cell_type_tumor",
+    ],
+    "dataset_name": "Lung cancer atlas LuCA (early vs advanced stage)",
+    "dataset_url": "https://cellxgene.cziscience.com/collections/edb893ee-4066-4128-9aec-5eb2b03f8287",
+    "dataset_reference": "10.1016/j.ccell.2022.10.008",
+    "dataset_summary": "Primary non-small cell lung tumours of the LuCA extended atlas, labelled by early vs advanced stage.",
+    "dataset_description": (
+      "The extended single-cell lung cancer atlas LuCA ('High-resolution single-cell atlas reveals diversity and "
+      "plasticity of tumor-associated neutrophils in non-small cell lung cancer', Cancer Cell 2022; CELLxGENE "
+      "dataset 1e6a6ef9-7ec9-4c90-bbfb-2ad3c3165fd1), which integrates 19 studies. Kept: primary tumour samples "
+      "with a known stage, without the sub-datasets of sorted cells. The label is the atlas' `tumor_stage` "
+      "(early: UICC I-II, advanced: III-IV). Histology (`disease`), UICC stage, smoking and driver mutations "
+      "are kept. The batch is the atlas' `dataset` (study and protocol). Stage is confounded with study: "
+      "Wu et al. 2021 (Singleron) has only advanced tumours and several Leader et al. 2021 sub-datasets only "
+      "early ones."
+    ),
+  },
 ]
 
 # CELLxGENE columns of the raw dataset format (datasets repository, src/api/file_raw.yaml)
