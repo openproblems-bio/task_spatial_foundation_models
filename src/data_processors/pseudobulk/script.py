@@ -40,6 +40,14 @@ else:
 codes, groups = pd.factorize(group, sort=True)
 n_cells = np.bincount(codes, minlength=len(groups))
 kept = n_cells >= (par["min_cells"] if par["by_cell_type"] else 1)
+if par["by_cell_type"]:
+  # every sample keeps at least its largest cell type, so that it is represented
+  sample_of_group = pd.Series(groups).str.rsplit("|", n=1).str[0].to_numpy()
+  for sample in np.unique(sample_of_group):
+    members = np.flatnonzero(sample_of_group == sample)
+    if not kept[members].any():
+      kept[members[np.argmax(n_cells[members])]] = True
+      print(f"{sample}: no cell type with {par['min_cells']} cells, keeps its largest ({n_cells[members].max()} cells)", flush=True)
 print(f"{kept.sum()} of {len(groups)} profiles, from {n_cells[kept].min()} to {n_cells[kept].max()} cells each", flush=True)
 
 profiles = (

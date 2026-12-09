@@ -31,7 +31,7 @@ arguments:
   - name: "--min_cells"
     type: integer
     default: 10
-    description: With `--by_cell_type`, the minimum number of cells of a cell type in a sample for it to get a profile.
+    description: With `--by_cell_type`, the minimum number of cells of a cell type in a sample for it to get a profile. A sample without such a cell type keeps its largest one, so that every sample is represented.
 
 info:
   test_setup:
