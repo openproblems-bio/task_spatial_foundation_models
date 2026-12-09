@@ -3067,6 +3067,54 @@ meta = [
                   "name" : "donor_id",
                   "description" : "The donor of each sample. Samples of the same donor are on the same side of\nevery split, and are never each other's neighbours in the metrics.\n",
                   "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "study",
+                  "description" : "The study of each sample. The within-study label metric only compares samples of\nthe same study.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "cv_group",
+                  "description" : "The group that the cross-validation folds keep together: the study (studies that\nshare a donor are one group), or the donor if too few studies have every label\n(`.uns[\\"cv_grouping\\"]`).\n",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "replicate_group",
+                  "description" : "The group of each sample whose samples of the same label `replicate_rank_halves`\nexpects to be near each other: by default, the donor.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "replicate_region",
+                  "description" : "The region a sample was taken from, such as the core or the border of a tumor.",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "pair_id",
+                  "description" : "The pair of a sample, such as the donor of a normal and a tumor sample, for the\ndirectional metrics; missing for a sample without a pair.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "pair_role",
+                  "description" : "The role of a sample in its pair, `reference` (e.g. normal) or `target` (e.g. tumor).",
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "cv_0",
+                  "description" : "The cross-validation fold of each sample in repeat 0, and likewise `cv_<r>` for\neach of the `.uns[\\"cv_repeats\\"]` repeats: 5 folds stratified by label and grouped\nby `cv_group`, for the probes and the aggregations that learn from the labels.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "half_0",
+                  "description" : "The half (0 or 1) of each sample in repeat 0 of the splits into halves, and\nlikewise `half_<r>` for each of the `.uns[\\"split_repeats\\"]` repeats.\n",
+                  "required" : false
                 }
               ],
               "uns" : [
@@ -3085,8 +3133,22 @@ meta = [
                 },
                 {
                   "type" : "string",
-                  "name" : "covariates",
-                  "description" : "Other sample-level variables than the label, such as the grade of a tumor, for\n`knn_covariates_halves`. Each is a column of `.obs`, with numbers for a\ncontinuous variable and categories otherwise; missing values are NA. Absent if\nthere are none.\n",
+                  "name" : "outcomes",
+                  "description" : "Other sample-level variables than the label, such as the grade of a tumor, each a\ncolumn of `.obs` with the value of each sample (missing values are NA): numbers\nfor a continuous variable, ordered categories for an ordinal one, categories\notherwise. A survival outcome `<name>` is two columns, `<name>_time` (the\nfollow-up) and `<name>_event` (1 for an event, 0 if censored). Absent if there\nare none.\n",
+                  "multiple" : true,
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "outcome_types",
+                  "description" : "The type of each outcome, in the order of `.uns[\\"outcomes\\"]`: `binary`,\n`nominal`, `ordinal`, `continuous` or `survival`.\n",
+                  "multiple" : true,
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "survival_clinical",
+                  "description" : "The columns of `.obs` with the clinical variables of the clinical-only survival\nmodel of `probe_survival`. Absent if there are none.\n",
                   "multiple" : true,
                   "required" : false
                 },
@@ -3094,6 +3156,54 @@ meta = [
                   "type" : "integer",
                   "name" : "split_repeats",
                   "description" : "Number of times the donors were split into two halves, stratified by label:\n`.obs[\\"half_<r>\\"]` (0 or 1) is the half of each sample in repeat r. Each half is\nheld out once per repeat, for the `_halves` metrics and the aggregations that\nlearn from the labels.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "boolean",
+                  "name" : "paired",
+                  "description" : "Whether the samples are paired (`.obs[\\"pair_id\\"]` and `.obs[\\"pair_role\\"]`).",
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "cv_folds_summary",
+                  "description" : "A mapping of each fold of each repeat (`repeat_<r>_fold_<f>`) to its number of samples\nand its number of samples of each label.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "double",
+                  "name" : "cv_repeat_ari",
+                  "description" : "A mapping of each pair of repeats (`<a>_<b>`) to the adjusted Rand index of their fold\nassignments: near 1, the repeats are nearly the same folds.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "outcome_rare_values",
+                  "description" : "A mapping of each outcome to the number of donors whose value was set to missing (a\nbinary or nominal value of fewer than 20 donors) or merged into an adjacent level (an\nordinal level of fewer than 20 donors).\n",
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "cv_repeats",
+                  "description" : "Number of repeats of the cross-validation: `.obs[\\"cv_<r>\\"]` is the fold of each\nsample in repeat r.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "cv_folds",
+                  "description" : "Number of folds of the cross-validation, 5 unless there are fewer groups.",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "cv_grouping",
+                  "description" : "What the cross-validation folds keep together, `study` or `donor`.",
+                  "required" : false
+                },
+                {
+                  "type" : "boolean",
+                  "name" : "applicability",
+                  "description" : "A mapping of the thresholds of `process_dataset` to whether the dataset passes\nthem: `label_halves` (20 donors of each label), `label_within_study` (3 studies\nwith every label and 4 donors), `label_probe` (10 donors of each label in every\ntraining fold) and `outcome_<name>` for each outcome (20 donors with a value, of\neach value for a categorical one, and 50 events for survival). A metric for which\nthe dataset fails its threshold exits with code 99 (not applicable).\n",
                   "required" : false
                 },
                 {
@@ -3170,7 +3280,7 @@ meta = [
                 {
                   "type" : "double",
                   "name" : "X_emb",
-                  "description" : "The representation of each sample. The rows are the samples, named as in\n`.obs[\\"sample_id\\"]` of the dataset.\n\nAn aggregation that learns from the labels, such as AB-MIL, has one\nrepresentation per split of the solution instead, of the held-out half only, in\n`.uns[\\"splits\\"]`: for each split, `held_out` (the held-out samples),\n`embedding` (their representations, in that order) and `predictions` (the\nlabels it predicts for them). The metrics use those.\n",
+                  "description" : "The representation of each sample. The rows are the samples, named as in\n`.obs[\\"sample_id\\"]` of the dataset.\n\nAn aggregation that learns from the labels, such as AB-MIL, has no\nrepresentation of the samples it was trained on, so its outputs per split are in\n`.uns[\\"splits\\"]` (for each split into halves: `held_out`, the held-out samples,\n`embedding`, their representations in that order, and `predictions`, their\npredicted labels) and `.uns[\\"cv_splits\\"]` (for each fold `cv_<r>_<f>` of the\ncross-validation: `held_out` and `probabilities`, of each label in the order of\n`.uns[\\"labels\\"]`). The metrics use those.\n",
                   "required" : true
                 }
               ],
@@ -3198,6 +3308,26 @@ meta = [
                   "name" : "aggregation_id",
                   "description" : "A unique identifier for the aggregation",
                   "required" : true
+                },
+                {
+                  "type" : "string",
+                  "name" : "representation_kind",
+                  "description" : "`features` (the default if absent), or `coordinates` for a representation whose\nscale carries the distances between samples, such as multidimensional scaling or\nfactors: the metrics then only center it, without z-scoring each dimension.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "feature_block_names",
+                  "description" : "Blocks of features that the metrics weigh equally, each as one feature, e.g. one\nper cell type and one for the proportions in `cell_type_mean_proportions`: the\nname of each block, with its first column in `feature_block_starts` and the column\nafter its last in `feature_block_ends` (integers). Absent if there are none.\n",
+                  "multiple" : true,
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "labels",
+                  "description" : "The labels, in the order of the probabilities of `.uns[\\"cv_splits\\"]`, for an aggregation that learns from them.",
+                  "multiple" : true,
+                  "required" : false
                 }
               ]
             }
@@ -3274,32 +3404,8 @@ meta = [
         },
         {
           "type" : "integer",
-          "name" : "--n_splits",
-          "description" : "Number of folds of the cross-validation. It is lowered to the number of samples\nof the least common label if that is smaller, but kept at least 2.\n",
-          "default" : [
-            5
-          ],
-          "required" : false,
-          "direction" : "input",
-          "multiple" : false,
-          "multiple_sep" : ";"
-        },
-        {
-          "type" : "integer",
-          "name" : "--n_repeats",
-          "description" : "Number of times the cross-validation is repeated with different splits.",
-          "default" : [
-            10
-          ],
-          "required" : false,
-          "direction" : "input",
-          "multiple" : false,
-          "multiple_sep" : ";"
-        },
-        {
-          "type" : "integer",
           "name" : "--seed",
-          "description" : "A seed for the splits.",
+          "description" : "A seed for the inner cross-validation.",
           "default" : [
             0
           ],
@@ -3334,24 +3440,32 @@ meta = [
       "is_executable" : true
     },
     {
+      "type" : "python_script",
+      "path" : "/src/utils/test_evaluation.py",
+      "is_executable" : true
+    },
+    {
       "type" : "file",
       "path" : "/resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas",
       "dest" : "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas"
     }
   ],
   "info" : {
+    "supports_supervised" : true,
+    "requires_cv" : true,
     "metrics" : [
       {
         "name" : "balanced_accuracy",
         "label" : "Balanced accuracy",
-        "summary" : "How well a classifier trained on the other samples predicts the label of a sample, averaged over the labels.",
-        "description" : "The samples are split into folds with the same proportion of each label\n(stratified cross-validation), the samples of a donor always in the same fold.\nA logistic regression is trained on the standardized representations of the\nsamples outside a fold and predicts the\nlabels of the samples in it. The balanced accuracy is the fraction of the\nsamples of each label that is predicted correctly, averaged over the labels.\nThe cross-validation is repeated with different splits, and the score is the\nmean balanced accuracy of the repeats.\n\nThe classifier weighs the labels equally and has no intercept, so its\npredictions depend only on the representations and not on how common each\nlabel is. A representation without information therefore scores exactly\n1 divided by the number of labels, e.g. 0.5 for two labels.\n",
+        "summary" : "How well a classifier trained on other studies predicts the label of a sample, averaged over the labels.",
+        "description" : "The label of each sample is predicted by a classifier trained on the samples of\nthe other folds: an L2-regularized logistic regression with balanced class\nweights, with C chosen from 0.001 to 1000 by an inner 3-fold cross-validation\ngrouped as the outer one. The balanced accuracy is the fraction of the samples of\neach label predicted correctly, averaged over the labels; without information, it\nis 1 / number of labels.\n\nThe probes are trained and tested on the cross-validation folds of the solution\n(`.obs[\\"cv_<r>\\"]`, 5 folds stratified by label and grouped by study, or by donor\nif too few studies have every label; `.uns[\\"cv_grouping\\"]`), repeated\n`.uns[\\"cv_repeats\\"]` times. Each probe is the preprocessing of every metric\n(features that do not vary dropped, z-scored, blocks of features weighed equally,\nprojected on up to 50 principal components; see `src/utils/evaluation.py`) and a\nmodel, both fitted on the training folds only. The out-of-fold predictions of a\nrepeat are pooled and scored, and the scores averaged over the repeats.\n\nFor an aggregation that learns from the labels, such as AB-MIL, the predictions of\nits own classifier, trained on the same folds, are scored instead.\n\nAs the folds keep studies together, a probe cannot learn the label from the study\nof a sample: the one-hot encoding of an unseen study is all zeros. So the\n`technical_variables` control only keeps the information of the assay.\n\nExtra fields: the macro one-vs-rest AUROC of the probabilities (pooled in the same\nway), the balanced accuracy of each study with every label, and of each repeat and\nfold.\n",
         "references" : {
-          "doi" : "10.48550/arXiv.2008.05756"
+          "doi" : "10.1109/ICPR.2010.764"
         },
         "min" : 0,
         "max" : 1,
-        "maximize" : true
+        "maximize" : true,
+        "role" : "ranked"
       }
     ],
     "type" : "metric",
@@ -3454,7 +3568,7 @@ meta = [
     "engine" : "docker",
     "output" : "target/nextflow/metrics/balanced_accuracy",
     "viash_version" : "0.9.7",
-    "git_commit" : "54d01dba852fb2115d8e56a0c4b19cd8c999b861",
+    "git_commit" : "7a1abe58f083bc3930e40fc7fcd90142daac4743",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_foundation_models"
   },
   "package_config" : {
@@ -3471,7 +3585,7 @@ meta = [
           "dest" : "resources_test/common/cxg_mouse_pancreas_atlas/dataset.anndata.zarr"
         },
         {
-          "path" : "lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0002",
+          "path" : "lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0003",
           "dest" : "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas",
           "strip_prefix" : "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/"
         },
@@ -3540,17 +3654,9 @@ def innerWorkflowFactory(args) {
   def rawScript = '''set -e
 tempscript=".viash_script.py"
 cat > "$tempscript" << VIASHMAIN
-import json
 import sys
-import warnings
 
-import anndata as ad
 import numpy as np
-import sklearn.linear_model
-import sklearn.metrics
-import sklearn.model_selection
-import sklearn.pipeline
-import sklearn.preprocessing
 
 ## VIASH START
 # The following code has been auto-generated by Viash.
@@ -3558,8 +3664,6 @@ par = {
   'input_solution': $( if [ ! -z ${VIASH_PAR_INPUT_SOLUTION+x} ]; then echo "r'${VIASH_PAR_INPUT_SOLUTION//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
   'input_aggregated': $( if [ ! -z ${VIASH_PAR_INPUT_AGGREGATED+x} ]; then echo "r'${VIASH_PAR_INPUT_AGGREGATED//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
   'output': $( if [ ! -z ${VIASH_PAR_OUTPUT+x} ]; then echo "r'${VIASH_PAR_OUTPUT//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
-  'n_splits': $( if [ ! -z ${VIASH_PAR_N_SPLITS+x} ]; then echo "int(r'${VIASH_PAR_N_SPLITS//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi ),
-  'n_repeats': $( if [ ! -z ${VIASH_PAR_N_REPEATS+x} ]; then echo "int(r'${VIASH_PAR_N_REPEATS//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi ),
   'seed': $( if [ ! -z ${VIASH_PAR_SEED+x} ]; then echo "int(r'${VIASH_PAR_SEED//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi )
 }
 meta = {
@@ -3591,79 +3695,41 @@ dep = {
 sys.path.append(meta["resources_dir"])
 import evaluation as ev
 
-
-def predict(X_train, y_train, X_test):
-  """Predict the labels of the test samples with a classifier trained on the others."""
-  train_labels = np.unique(y_train)
-  # with very few samples, a fold can leave only one label to train on
-  if len(train_labels) == 1:
-    return np.repeat(train_labels[0], len(X_test))
-  # no intercept and balanced class weights: the predictions depend only on the
-  # representations, so a representation without information predicts the same
-  # label for every sample, and scores 1 / number of labels
-  classifier = sklearn.pipeline.make_pipeline(
-    sklearn.preprocessing.StandardScaler(),
-    sklearn.linear_model.LogisticRegression(
-      class_weight="balanced", fit_intercept=False, max_iter=1000
-    ),
-  )
-  classifier.fit(X_train, y_train)
-  return classifier.predict(X_test)
-
-
 print(">> Read input", flush=True)
-solution = ad.read_zarr(par["input_solution"])
-aggregated = ad.read_zarr(par["input_aggregated"])
-
-missing = set(solution.obs_names) - set(aggregated.obs_names)
-assert not missing, f"the sample representations lack samples {sorted(missing)}"
-
-X = np.asarray(aggregated[solution.obs_names].obsm["X_emb"], dtype=np.float64)
+solution, aggregated = ev.read_inputs(par)
+ev.require(solution, "label_probe", "fewer than 10 donors of a label in a training fold")
 y = solution.obs["label"].astype(str).to_numpy()
-labels, counts = np.unique(y, return_counts=True)
-print(f"{len(y)} samples, labels: {dict(zip(labels, counts.tolist()))}", flush=True)
+study = ev.studies(solution)
+log = ev.PreprocessingLog()
 
-if counts.max() < 2:
-  raise ValueError("Every label has a single sample, so no label can be predicted from the other samples")
+if ev.supervised(aggregated):
+  # an aggregation that learns from the labels, such as AB-MIL, predicted each fold with
+  # its own classifier, trained on the other folds
+  print(">> Score the predictions of the held-out folds", flush=True)
+  classes = ev.strings(aggregated.uns["labels"])
+  position = {sample: i for i, sample in enumerate(solution.obs_names)}
+  results = {}
+  for name, split in sorted(aggregated.uns["cv_splits"].items()):
+    repeat, fold = (int(part) for part in name.split("_")[1:])
+    probabilities, fold_of = results.setdefault(repeat, (np.full((len(y), len(classes)), np.nan), np.full(len(y), -1)))
+    held_out = np.array([position[str(s)] for s in split["held_out"]])
+    probabilities[held_out] = np.asarray(split["probabilities"], dtype=float)
+    fold_of[held_out] = fold
+  results = [(repeat, *results[repeat]) for repeat in sorted(results)]
+  known = np.ones(len(y), dtype=bool)
+else:
+  print(">> Train on the other folds and predict each fold", flush=True)
+  X = np.asarray(aggregated[solution.obs_names].obsm["X_emb"], dtype=np.float64)
+  classes, known, y, results = ev.out_of_fold_classifier(X, y, solution, ev.representation_spec(aggregated), log, seed=par["seed"])
 
-# the samples of a donor are always on the same side of a split, so stratified folds need
-# as many donors of each label as there are folds
-donors = ev.donors(solution)
-donors_per_label = min(len(np.unique(donors[y == label])) for label in labels)
-n_splits = int(min(par["n_splits"], max(2, donors_per_label)))
-if donors_per_label < n_splits:
-  print(
-    f"WARNING: the least common label has {donors_per_label} donor(s), fewer than the "
-    f"{n_splits} folds, so not every fold has a sample of each label",
-    flush=True,
-  )
-  # sklearn would warn about the same for every repeat
-  warnings.filterwarnings("ignore", message="The least populated class in y")
-print(f">> Cross-validate with {n_splits} folds grouped by donor, repeated {par['n_repeats']} times", flush=True)
-
-# every repeat predicts each sample once, from the folds the sample is not in
-scores = []
-for repeat in range(par["n_repeats"]):
-  cv = sklearn.model_selection.StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=par["seed"] + repeat)
-  y_pred = np.empty(len(y), dtype=object)
-  for train, test in cv.split(X, y, groups=donors):
-    y_pred[test] = predict(X[train], y[train], X[test])
-  scores.append(sklearn.metrics.balanced_accuracy_score(y, y_pred.astype(str)))
-
-score = float(np.mean(scores))
-print(f"balanced accuracy: {score:.3f} (repeats: {min(scores):.3f} to {max(scores):.3f})", flush=True)
+per_repeat, extras = ev.classifier_cv_scores(y, known, classes, results, study)
 
 print(">> Write output", flush=True)
-output = {
-  "dataset_id": aggregated.uns["dataset_id"],
-  "normalization_id": aggregated.uns["normalization_id"],
-  "method_id": aggregated.uns["method_id"],
-  "aggregation_id": aggregated.uns["aggregation_id"],
-  "metric_ids": ["balanced_accuracy"],
-  "metric_values": [score],
-}
-with open(par["output"], "w") as f:
-  json.dump(output, f, indent=2)
+ev.write_score(
+  par["output"], aggregated, meta["name"], per_repeat,
+  **extras, cv_grouping=str(solution.uns.get("cv_grouping")), preprocessing=log.extras(),
+  supervised=ev.supervised(aggregated),
+)
 VIASHMAIN
 python -B "$tempscript"
 '''

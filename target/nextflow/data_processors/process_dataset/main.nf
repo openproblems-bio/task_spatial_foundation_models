@@ -3324,6 +3324,54 @@ meta = [
                   "name" : "donor_id",
                   "description" : "The donor of each sample. Samples of the same donor are on the same side of\nevery split, and are never each other's neighbours in the metrics.\n",
                   "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "study",
+                  "description" : "The study of each sample. The within-study label metric only compares samples of\nthe same study.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "cv_group",
+                  "description" : "The group that the cross-validation folds keep together: the study (studies that\nshare a donor are one group), or the donor if too few studies have every label\n(`.uns[\\"cv_grouping\\"]`).\n",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "replicate_group",
+                  "description" : "The group of each sample whose samples of the same label `replicate_rank_halves`\nexpects to be near each other: by default, the donor.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "replicate_region",
+                  "description" : "The region a sample was taken from, such as the core or the border of a tumor.",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "pair_id",
+                  "description" : "The pair of a sample, such as the donor of a normal and a tumor sample, for the\ndirectional metrics; missing for a sample without a pair.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "pair_role",
+                  "description" : "The role of a sample in its pair, `reference` (e.g. normal) or `target` (e.g. tumor).",
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "cv_0",
+                  "description" : "The cross-validation fold of each sample in repeat 0, and likewise `cv_<r>` for\neach of the `.uns[\\"cv_repeats\\"]` repeats: 5 folds stratified by label and grouped\nby `cv_group`, for the probes and the aggregations that learn from the labels.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "half_0",
+                  "description" : "The half (0 or 1) of each sample in repeat 0 of the splits into halves, and\nlikewise `half_<r>` for each of the `.uns[\\"split_repeats\\"]` repeats.\n",
+                  "required" : false
                 }
               ],
               "uns" : [
@@ -3342,8 +3390,22 @@ meta = [
                 },
                 {
                   "type" : "string",
-                  "name" : "covariates",
-                  "description" : "Other sample-level variables than the label, such as the grade of a tumor, for\n`knn_covariates_halves`. Each is a column of `.obs`, with numbers for a\ncontinuous variable and categories otherwise; missing values are NA. Absent if\nthere are none.\n",
+                  "name" : "outcomes",
+                  "description" : "Other sample-level variables than the label, such as the grade of a tumor, each a\ncolumn of `.obs` with the value of each sample (missing values are NA): numbers\nfor a continuous variable, ordered categories for an ordinal one, categories\notherwise. A survival outcome `<name>` is two columns, `<name>_time` (the\nfollow-up) and `<name>_event` (1 for an event, 0 if censored). Absent if there\nare none.\n",
+                  "multiple" : true,
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "outcome_types",
+                  "description" : "The type of each outcome, in the order of `.uns[\\"outcomes\\"]`: `binary`,\n`nominal`, `ordinal`, `continuous` or `survival`.\n",
+                  "multiple" : true,
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "survival_clinical",
+                  "description" : "The columns of `.obs` with the clinical variables of the clinical-only survival\nmodel of `probe_survival`. Absent if there are none.\n",
                   "multiple" : true,
                   "required" : false
                 },
@@ -3351,6 +3413,54 @@ meta = [
                   "type" : "integer",
                   "name" : "split_repeats",
                   "description" : "Number of times the donors were split into two halves, stratified by label:\n`.obs[\\"half_<r>\\"]` (0 or 1) is the half of each sample in repeat r. Each half is\nheld out once per repeat, for the `_halves` metrics and the aggregations that\nlearn from the labels.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "boolean",
+                  "name" : "paired",
+                  "description" : "Whether the samples are paired (`.obs[\\"pair_id\\"]` and `.obs[\\"pair_role\\"]`).",
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "cv_folds_summary",
+                  "description" : "A mapping of each fold of each repeat (`repeat_<r>_fold_<f>`) to its number of samples\nand its number of samples of each label.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "double",
+                  "name" : "cv_repeat_ari",
+                  "description" : "A mapping of each pair of repeats (`<a>_<b>`) to the adjusted Rand index of their fold\nassignments: near 1, the repeats are nearly the same folds.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "outcome_rare_values",
+                  "description" : "A mapping of each outcome to the number of donors whose value was set to missing (a\nbinary or nominal value of fewer than 20 donors) or merged into an adjacent level (an\nordinal level of fewer than 20 donors).\n",
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "cv_repeats",
+                  "description" : "Number of repeats of the cross-validation: `.obs[\\"cv_<r>\\"]` is the fold of each\nsample in repeat r.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "cv_folds",
+                  "description" : "Number of folds of the cross-validation, 5 unless there are fewer groups.",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "cv_grouping",
+                  "description" : "What the cross-validation folds keep together, `study` or `donor`.",
+                  "required" : false
+                },
+                {
+                  "type" : "boolean",
+                  "name" : "applicability",
+                  "description" : "A mapping of the thresholds of `process_dataset` to whether the dataset passes\nthem: `label_halves` (20 donors of each label), `label_within_study` (3 studies\nwith every label and 4 donors), `label_probe` (10 donors of each label in every\ntraining fold) and `outcome_<name>` for each outcome (20 donors with a value, of\neach value for a categorical one, and 50 events for survival). A metric for which\nthe dataset fails its threshold exits with code 99 (not applicable).\n",
                   "required" : false
                 },
                 {
@@ -3478,11 +3588,92 @@ meta = [
         },
         {
           "type" : "string",
-          "name" : "--obs_covariates",
-          "description" : "The .obs columns with other sample-level variables than the label, such as the\ngrade or stage of a tumor, for `knn_covariates_halves`. A column of numbers (at least 90%\nof its values; the others are missing) is continuous, any other categorical. Values such as \\"unknown\\" are missing, and a\ncategorical column that determines the label (a finer version of it) is skipped.\n",
+          "name" : "--obs_outcomes",
+          "description" : "Other sample-level variables than the label, as `name:type[:spec]`, for\n`knn_covariates_halves`, the probes and the `clinical_variables` control. `name` is a\ncolumn of .obs, and `type` one of `binary`, `nominal`, `continuous`,\n`ordinal` with its levels from lowest to highest (`grade:ordinal:G1<G2<G3`), or\n`survival` with the columns of the follow-up time and of the event\n(`os:survival:os_time,os_event`; an event is a number above 0 or a word such as\n`dead`). Values such as \\"unknown\\" are missing; a survival outcome must be the same for\nall samples of a donor, any other the same for all cells of a sample, and is missing\nwhere it differs. A categorical outcome that determines the label (a finer version of\nit) is skipped.\n",
           "required" : false,
           "direction" : "input",
           "multiple" : true,
+          "multiple_sep" : ";"
+        },
+        {
+          "type" : "string",
+          "name" : "--obs_covariates",
+          "description" : "As `--obs_outcomes`, with the type of each column found automatically: a column of\nnumbers (at least 90% of its values; the others are missing) is continuous, any\nother nominal.\n",
+          "required" : false,
+          "direction" : "input",
+          "multiple" : true,
+          "multiple_sep" : ";"
+        },
+        {
+          "type" : "string",
+          "name" : "--obs_sex",
+          "description" : "The .obs column with the sex of each sample, added as a nominal outcome if it is in\nthe dataset and not declared otherwise: any representation of expression should\ncapture it. Empty to leave it out.\n",
+          "default" : [
+            "sex"
+          ],
+          "required" : false,
+          "direction" : "input",
+          "multiple" : false,
+          "multiple_sep" : ";"
+        },
+        {
+          "type" : "string",
+          "name" : "--survival_clinical",
+          "description" : "The .obs columns of the clinical variables, such as stage and age, of a clinical-only\nsurvival model that `probe_survival` compares the representations with.\n",
+          "required" : false,
+          "direction" : "input",
+          "multiple" : true,
+          "multiple_sep" : ";"
+        },
+        {
+          "type" : "string",
+          "name" : "--obs_study",
+          "description" : "The .obs column with the study of each sample. The cross-validation folds of the\nprobes keep studies together, and the within-study label metric compares samples of\nthe same study. If it is missing, all samples are of one study.\n",
+          "default" : [
+            "dataset_id"
+          ],
+          "required" : false,
+          "direction" : "input",
+          "multiple" : false,
+          "multiple_sep" : ";"
+        },
+        {
+          "type" : "string",
+          "name" : "--obs_replicate_group",
+          "description" : "The .obs column whose samples of the same label `replicate_rank_halves` expects to be\nnear each other, such as replicates of a tumor. If it is missing, the donor.\n",
+          "default" : [
+            "donor_id"
+          ],
+          "required" : false,
+          "direction" : "input",
+          "multiple" : false,
+          "multiple_sep" : ";"
+        },
+        {
+          "type" : "string",
+          "name" : "--obs_replicate_region",
+          "description" : "The .obs column with the region a sample was taken from, such as the core or the\nborder of a tumor, which tells `replicate_rank_halves` apart replicates of the same\nregion from those of different regions. Optional.\n",
+          "required" : false,
+          "direction" : "input",
+          "multiple" : false,
+          "multiple_sep" : ";"
+        },
+        {
+          "type" : "string",
+          "name" : "--obs_pair_id",
+          "description" : "The .obs column that pairs samples, such as a normal and a tumor sample of the same\ndonor, for `direction_coherence` and `direction_probe`. With `--obs_pair_role`.\n",
+          "required" : false,
+          "direction" : "input",
+          "multiple" : false,
+          "multiple_sep" : ";"
+        },
+        {
+          "type" : "string",
+          "name" : "--obs_pair_role",
+          "description" : "The .obs column with the role of each sample in its pair: `reference` (e.g. the\nnormal sample) or `target` (e.g. the tumor sample).\n",
+          "required" : false,
+          "direction" : "input",
+          "multiple" : false,
           "multiple_sep" : ";"
         },
         {
@@ -3503,6 +3694,33 @@ meta = [
           "description" : "A seed for the halves.",
           "default" : [
             0
+          ],
+          "required" : false,
+          "direction" : "input",
+          "multiple" : false,
+          "multiple_sep" : ";"
+        },
+        {
+          "type" : "integer",
+          "name" : "--n_cv_repeats",
+          "description" : "Number of times the samples are split into 5 cross-validation folds for the probes,\nstratified by label and grouped by study (studies that share a donor are one group).\nIf fewer than 5 groups have every label, the folds are grouped by donor instead.\n",
+          "default" : [
+            3
+          ],
+          "required" : false,
+          "direction" : "input",
+          "multiple" : false,
+          "multiple_sep" : ";"
+        },
+        {
+          "type" : "boolean",
+          "name" : "--ignore_applicability",
+          "description" : "Run every metric, even those for which the dataset has too few donors: 20 donors of\neach label for the label metrics of the halves, 3 studies with every label and 4\ndonors for the within-study metric, 10 donors of each label in every training fold\nfor the probes, 20 donors with a value of an outcome (of each value, for a binary or\nnominal one, whose rarer values are missing; an ordinal level of fewer donors is merged\ninto an adjacent level) and 50 events for a survival outcome. For tests on small\ndatasets only.\n",
+          "info" : {
+            "test_default" : true
+          },
+          "default" : [
+            false
           ],
           "required" : false,
           "direction" : "input",
@@ -3648,7 +3866,7 @@ meta = [
     "engine" : "docker",
     "output" : "target/nextflow/data_processors/process_dataset",
     "viash_version" : "0.9.7",
-    "git_commit" : "54d01dba852fb2115d8e56a0c4b19cd8c999b861",
+    "git_commit" : "7a1abe58f083bc3930e40fc7fcd90142daac4743",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_foundation_models"
   },
   "package_config" : {
@@ -3665,7 +3883,7 @@ meta = [
           "dest" : "resources_test/common/cxg_mouse_pancreas_atlas/dataset.anndata.zarr"
         },
         {
-          "path" : "lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0002",
+          "path" : "lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0003",
           "dest" : "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas",
           "strip_prefix" : "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/"
         },
@@ -3741,6 +3959,7 @@ import anndata as ad
 import numpy as np
 import openproblems as op
 import pandas as pd
+import sklearn.metrics
 import sklearn.model_selection
 
 ## VIASH START
@@ -3754,9 +3973,19 @@ par = {
   'random_label': $( if [ ! -z ${VIASH_PAR_RANDOM_LABEL+x} ]; then echo "r'${VIASH_PAR_RANDOM_LABEL//\\'/\\'\\"\\'\\"r\\'}'.lower() == 'true'"; else echo None; fi ),
   'obs_technical': $( if [ ! -z ${VIASH_PAR_OBS_TECHNICAL+x} ]; then echo "r'${VIASH_PAR_OBS_TECHNICAL//\\'/\\'\\"\\'\\"r\\'}'.split(';')"; else echo None; fi ),
   'obs_donor': $( if [ ! -z ${VIASH_PAR_OBS_DONOR+x} ]; then echo "r'${VIASH_PAR_OBS_DONOR//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
+  'obs_outcomes': $( if [ ! -z ${VIASH_PAR_OBS_OUTCOMES+x} ]; then echo "r'${VIASH_PAR_OBS_OUTCOMES//\\'/\\'\\"\\'\\"r\\'}'.split(';')"; else echo None; fi ),
   'obs_covariates': $( if [ ! -z ${VIASH_PAR_OBS_COVARIATES+x} ]; then echo "r'${VIASH_PAR_OBS_COVARIATES//\\'/\\'\\"\\'\\"r\\'}'.split(';')"; else echo None; fi ),
+  'obs_sex': $( if [ ! -z ${VIASH_PAR_OBS_SEX+x} ]; then echo "r'${VIASH_PAR_OBS_SEX//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
+  'survival_clinical': $( if [ ! -z ${VIASH_PAR_SURVIVAL_CLINICAL+x} ]; then echo "r'${VIASH_PAR_SURVIVAL_CLINICAL//\\'/\\'\\"\\'\\"r\\'}'.split(';')"; else echo None; fi ),
+  'obs_study': $( if [ ! -z ${VIASH_PAR_OBS_STUDY+x} ]; then echo "r'${VIASH_PAR_OBS_STUDY//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
+  'obs_replicate_group': $( if [ ! -z ${VIASH_PAR_OBS_REPLICATE_GROUP+x} ]; then echo "r'${VIASH_PAR_OBS_REPLICATE_GROUP//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
+  'obs_replicate_region': $( if [ ! -z ${VIASH_PAR_OBS_REPLICATE_REGION+x} ]; then echo "r'${VIASH_PAR_OBS_REPLICATE_REGION//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
+  'obs_pair_id': $( if [ ! -z ${VIASH_PAR_OBS_PAIR_ID+x} ]; then echo "r'${VIASH_PAR_OBS_PAIR_ID//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
+  'obs_pair_role': $( if [ ! -z ${VIASH_PAR_OBS_PAIR_ROLE+x} ]; then echo "r'${VIASH_PAR_OBS_PAIR_ROLE//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
   'n_split_repeats': $( if [ ! -z ${VIASH_PAR_N_SPLIT_REPEATS+x} ]; then echo "int(r'${VIASH_PAR_N_SPLIT_REPEATS//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi ),
   'split_seed': $( if [ ! -z ${VIASH_PAR_SPLIT_SEED+x} ]; then echo "int(r'${VIASH_PAR_SPLIT_SEED//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi ),
+  'n_cv_repeats': $( if [ ! -z ${VIASH_PAR_N_CV_REPEATS+x} ]; then echo "int(r'${VIASH_PAR_N_CV_REPEATS//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi ),
+  'ignore_applicability': $( if [ ! -z ${VIASH_PAR_IGNORE_APPLICABILITY+x} ]; then echo "r'${VIASH_PAR_IGNORE_APPLICABILITY//\\'/\\'\\"\\'\\"r\\'}'.lower() == 'true'"; else echo None; fi ),
   'seed': $( if [ ! -z ${VIASH_PAR_SEED+x} ]; then echo "int(r'${VIASH_PAR_SEED//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi )
 }
 meta = {
@@ -3896,33 +4125,127 @@ else:
 donor_counts = donor.value_counts()
 print(f"{len(samples)} samples from {len(donor_counts)} donors, {int((donor_counts > 1).sum())} with more than one sample", flush=True)
 
-print(">> Find the covariates of the samples", flush=True)
-covariates = {}
-for column in par["obs_covariates"] or []:
-  if column not in adata.obs or column in (par["obs_label"], par["obs_sample"], par["obs_donor"], "label"):
-    print(f"{column}: not in the dataset, or the label, sample or donor, skipped", flush=True)
-    continue
-  values = values_per_sample(column)
-  numbers = pd.to_numeric(values, errors="coerce")
-  # a column of numbers with a few other values, such as age ranges, is continuous, and
-  # those values are missing
-  if numbers.notna().sum() >= 0.9 * values.notna().sum() > 0:
-    covariates[column] = numbers
-    print(
-      f"{column}: continuous, {int(numbers.notna().sum())} samples with a value, "
-      f"{int(values.notna().sum() - numbers.notna().sum())} other values missing",
-      flush=True,
-    )
-    continue
-  # a covariate that determines the label, such as a finer version of it, is derived
-  # from the label: every value of it with at least 2 samples has a single label
+def donor_values(values, what):
+  """The value of each sample, set to missing for the donors whose samples differ."""
+  frame = pd.DataFrame({"donor": donor, "value": values})
+  differs = frame.dropna().groupby("donor")["value"].nunique() > 1
+  if differs.any():
+    print(f"WARNING: {what} differs between the samples of {int(differs.sum())} donors, which are set to missing", flush=True)
+  return values.where(~donor.isin(differs[differs].index))
+
+
+def determines_label(values):
+  """Whether a categorical variable is derived from the label, such as a finer version of
+  it: every value of it with at least 2 samples has a single label."""
   labels_per_value = pd.DataFrame({"value": values, "label": label}).dropna().groupby("value")["label"].agg(["nunique", "size"])
   shared = labels_per_value[labels_per_value["size"] >= 2]
-  if len(shared) >= 2 and (shared["nunique"] == 1).all():
-    print(f"{column}: determines the label, so it is derived from it, skipped", flush=True)
+  return len(shared) >= 2 and (shared["nunique"] == 1).all()
+
+
+EVENT_VALUES = {
+  "1": 1, "true": 1, "yes": 1, "dead": 1, "deceased": 1, "death": 1, "died": 1, "event": 1,
+  "0": 0, "false": 0, "no": 0, "alive": 0, "censored": 0, "living": 0,
+}
+
+
+def parse_outcome(declaration):
+  """\\`name:type[:spec]\\`: binary, nominal, continuous, ordinal (spec: the levels, lowest
+  first, separated by <) or survival (spec: the columns of the time and the event,
+  separated by a comma)."""
+  parts = declaration.split(":", 2)
+  if len(parts) < 2 or parts[1] not in ("binary", "nominal", "ordinal", "continuous", "survival"):
+    raise ValueError(f"--obs_outcomes: '{declaration}' is not name:type[:spec] with a known type")
+  name, kind = parts[0], parts[1]
+  spec = parts[2] if len(parts) == 3 else None
+  if kind in ("ordinal", "survival") and not spec:
+    raise ValueError(f"--obs_outcomes: '{declaration}' needs the {'levels' if kind == 'ordinal' else 'time and event columns'}")
+  return name, kind, spec
+
+
+def automatic_type(values):
+  """The type of a covariate given with --obs_covariates: continuous if at least 90% of its
+  values are numbers (the others are missing), nominal otherwise."""
+  numbers = pd.to_numeric(values, errors="coerce")
+  return "continuous" if numbers.notna().sum() >= 0.9 * values.notna().sum() > 0 else "nominal"
+
+
+print(">> Find the outcomes of the samples", flush=True)
+declarations = [parse_outcome(d) for d in par["obs_outcomes"] or []]
+declared = {name for name, _, _ in declarations}
+for column in par["obs_covariates"] or []:
+  if column not in declared and column in adata.obs:
+    declarations.append((column, automatic_type(values_per_sample(column)), None))
+    declared.add(column)
+if par["obs_sex"] and par["obs_sex"] in adata.obs and par["obs_sex"] not in declared:
+  # any representation of expression should capture sex, so it is a positive control
+  declarations.append((par["obs_sex"], "nominal", None))
+
+outcomes, outcome_types, survival_columns = {}, {}, {}
+for name, kind, spec in declarations:
+  if name in (par["obs_label"], par["obs_sample"], par["obs_donor"], "label"):
+    print(f"{name}: the label, sample or donor, skipped", flush=True)
     continue
-  covariates[column] = values
-  print(f"{column}: categorical, samples per value {values.value_counts().to_dict()}", flush=True)
+  if kind == "survival":
+    time_column, event_column = spec.split(",")
+    if time_column not in adata.obs or event_column not in adata.obs:
+      print(f"{name}: no column {time_column} or {event_column}, skipped", flush=True)
+      continue
+    time = pd.to_numeric(values_per_sample(time_column), errors="coerce")
+    raw_event = values_per_sample(event_column)
+    # an event as a number (any number above 0 is an event) or a word such as "dead"
+    event = (pd.to_numeric(raw_event, errors="coerce") > 0).astype(float).where(pd.to_numeric(raw_event, errors="coerce").notna())
+    event = event.fillna(raw_event.str.strip().str.lower().map(EVENT_VALUES))
+    known = time.notna() & event.notna()
+    time, event = donor_values(time.where(known), name), donor_values(event.where(known).astype(float), name)
+    survival_columns[name] = (time, event)
+    outcome_types[name] = kind
+    n_donors = donor[time.notna()].nunique()
+    n_events = donor[(event == 1)].nunique()
+    print(f"{name}: survival, {n_donors} donors with a follow-up, {n_events} with an event", flush=True)
+    continue
+  if name not in adata.obs:
+    print(f"{name}: not in the dataset, skipped", flush=True)
+    continue
+  values = values_per_sample(name)
+  if kind == "continuous":
+    numbers = pd.to_numeric(values, errors="coerce")
+    outcomes[name] = numbers
+    print(f"{name}: continuous, {int(numbers.notna().sum())} samples with a value, {int(values.notna().sum() - numbers.notna().sum())} other values missing", flush=True)
+  elif kind == "ordinal":
+    levels = spec.split("<")
+    unknown = sorted(set(values.dropna()) - set(levels))
+    if unknown:
+      print(f"{name}: values {unknown} are not among the levels {levels}, so they are missing", flush=True)
+    values = values.where(values.isin(levels))
+    if determines_label(values):
+      print(f"{name}: determines the label, so it is derived from it, skipped", flush=True)
+      continue
+    outcomes[name] = pd.Series(pd.Categorical(values, categories=levels, ordered=True), index=values.index)
+    print(f"{name}: ordinal {levels}, samples per level {values.value_counts().reindex(levels).fillna(0).astype(int).to_dict()}", flush=True)
+  else:
+    if kind == "binary" and values.nunique() > 2:
+      raise ValueError(f"{name} is declared binary but has {values.nunique()} values: {sorted(values.dropna().unique())}")
+    if determines_label(values):
+      print(f"{name}: determines the label, so it is derived from it, skipped", flush=True)
+      continue
+    outcomes[name] = values
+    print(f"{name}: {kind}, samples per value {values.value_counts().to_dict()}", flush=True)
+  if outcomes[name].nunique() < 2:
+    print(f"{name}: fewer than 2 values, skipped", flush=True)
+    del outcomes[name]
+    continue
+  outcome_types[name] = kind
+
+clinical = {}
+for column in par["survival_clinical"] or []:
+  if column in outcomes:
+    continue
+  if column not in adata.obs:
+    print(f"{column}: clinical variable for the survival baseline not in the dataset, skipped", flush=True)
+    continue
+  values = values_per_sample(column)
+  clinical[column] = pd.to_numeric(values, errors="coerce") if automatic_type(values) == "continuous" else values
+
 
 print(f">> Split the donors into two halves, stratified by label, {par['n_split_repeats']} times", flush=True)
 label_codes = pd.Categorical(label.to_numpy()).codes
@@ -3934,6 +4257,185 @@ with warnings.catch_warnings():
     cv = sklearn.model_selection.StratifiedGroupKFold(n_splits=2, shuffle=True, random_state=par["split_seed"] + repeat)
     for half, (_, test) in enumerate(cv.split(np.zeros(len(samples)), label_codes, groups=donor.to_numpy())):
       halves[test, repeat] = half
+
+print(f">> Find the study of each sample in .obs['{par['obs_study']}']", flush=True)
+if par["obs_study"] and par["obs_study"] in adata.obs:
+  study = values_per_sample(par["obs_study"]).fillna("unknown")
+else:
+  print(f"WARNING: no column {par['obs_study']}: all samples are of one study", flush=True)
+  study = pd.Series("all", index=samples)
+print(f"{study.nunique()} studies", flush=True)
+
+print(f">> Find the replicate group of each sample in .obs['{par['obs_replicate_group']}']", flush=True)
+if par["obs_replicate_group"] and par["obs_replicate_group"] in adata.obs:
+  replicate_group = values_per_sample(par["obs_replicate_group"]).fillna(pd.Series(samples, index=samples))
+else:
+  print(f"no column {par['obs_replicate_group']}: the replicate group of a sample is its donor", flush=True)
+  replicate_group = donor
+pairs = pd.DataFrame({"group": replicate_group, "label": label}).value_counts()
+print(f"{int((pairs > 1).sum())} groups with more than one sample of the same label", flush=True)
+replicate_region = None
+if par["obs_replicate_region"] and par["obs_replicate_region"] in adata.obs:
+  # the region of the tumor a sample was taken from, such as its core or border
+  replicate_region = values_per_sample(par["obs_replicate_region"])
+  print(f"replicate regions: {replicate_region.value_counts(dropna=False).to_dict()}", flush=True)
+
+pair_id = pair_role = None
+if par["obs_pair_id"] and par["obs_pair_role"]:
+  print(f">> Find the pairs of samples in .obs['{par['obs_pair_id']}'] and .obs['{par['obs_pair_role']}']", flush=True)
+  pair_id, pair_role = values_per_sample(par["obs_pair_id"]), values_per_sample(par["obs_pair_role"])
+  complete = pd.DataFrame({"pair": pair_id, "role": pair_role}).dropna().groupby("pair")["role"].agg(lambda r: sorted(r) == ["reference", "target"])
+  print(f"{int(complete.sum())} pairs of a reference and a target sample, {int((~complete).sum())} incomplete", flush=True)
+  if (pair_role.dropna().nunique() and not set(pair_role.dropna()) <= {"reference", "target"}):
+    raise ValueError(f".obs['{par['obs_pair_role']}'] must be 'reference' or 'target'")
+
+print(">> Group the samples for the cross-validation: by study, if there are enough", flush=True)
+# a donor in several studies joins them into one group: the groups are the connected
+# components of the graph of donors and studies
+parent = {}
+
+
+def root(node):
+  while parent.setdefault(node, node) != node:
+    parent[node] = parent[parent[node]]
+    node = parent[node]
+  return node
+
+
+for d, s in zip(donor, study):
+  parent[root(("donor", d))] = root(("study", s))
+study_group = pd.Series([root(("study", s))[1] for s in study], index=samples)
+merged = study_group.nunique() < study.nunique()
+if merged:
+  print(f"donors in several studies join {study.nunique()} studies into {study_group.nunique()} groups", flush=True)
+n_labels = label.nunique()
+groups_with_every_label = int((pd.DataFrame({"group": study_group, "label": label}).groupby("group")["label"].nunique() == n_labels).sum())
+N_FOLDS = 5
+if groups_with_every_label >= N_FOLDS:
+  cv_grouping, cv_group = "study", study_group
+else:
+  print(f"only {groups_with_every_label} study groups have every label, fewer than {N_FOLDS}: the folds are grouped by donor instead", flush=True)
+  cv_grouping, cv_group = "donor", donor
+n_folds = min(N_FOLDS, cv_group.nunique())
+if n_folds < 2:
+  raise ValueError("fewer than 2 donors: no cross-validation is possible")
+print(f">> {n_folds}-fold cross-validation grouped by {cv_grouping}, stratified by label, {par['n_cv_repeats']} times", flush=True)
+
+
+def stratified_group_folds(codes, groups, n_folds, rng):
+  """Folds that keep each group together and have similar proportions of each label: the
+  greedy assignment of scikit-learn's StratifiedGroupKFold (each group to the fold where
+  the labels are then most evenly spread, ties to the smallest fold), with the groups in a
+  random order, largest first up to a random factor. With few groups, such as studies,
+  StratifiedGroupKFold only shuffles groups with the same label counts, so its repeats
+  are nearly the same."""
+  group_ids, group_of = np.unique(groups, return_inverse=True)
+  counts = np.zeros((len(group_ids), codes.max() + 1))
+  np.add.at(counts, (group_of, codes), 1)
+  order = np.argsort(-counts.sum(axis=1) * rng.uniform(0.5, 1.5, len(group_ids)), kind="stable")
+  fold_counts = np.zeros((n_folds, counts.shape[1]))
+  fold_of_group = np.zeros(len(group_ids), dtype=int)
+  for g in order:
+    costs = []
+    for f in range(n_folds):
+      trial = fold_counts.copy()
+      trial[f] += counts[g]
+      costs.append((np.mean(np.std(trial / counts.sum(axis=0), axis=0)), trial[f].sum()))
+    best = min(range(n_folds), key=lambda f: costs[f])
+    fold_counts[best] += counts[g]
+    fold_of_group[g] = best
+  return fold_of_group[group_of]
+
+
+folds = np.zeros((len(samples), par["n_cv_repeats"]), dtype=int)
+cv_folds_summary = {}
+for repeat in range(par["n_cv_repeats"]):
+  folds[:, repeat] = stratified_group_folds(label_codes, cv_group.to_numpy(), n_folds, np.random.default_rng(repeat))
+  balance = pd.crosstab(folds[:, repeat], label.to_numpy())
+  for fold, counts in balance.iterrows():
+    cv_folds_summary[f"repeat_{repeat}_fold_{fold}"] = {"n_samples": int(counts.sum()), **{str(k): int(v) for k, v in counts.items()}}
+    shares = ", ".join(f"{k} {v / counts.sum():.0%}" for k, v in counts.items())
+    print(f"repeat {repeat}, fold {fold}: {counts.sum()} samples ({shares})", flush=True)
+# how alike the repeats are: with few groups, such as studies, they can hardly differ
+cv_repeat_ari = {
+  f"{a}_{b}": float(sklearn.metrics.adjusted_rand_score(folds[:, a], folds[:, b]))
+  for a in range(par["n_cv_repeats"]) for b in range(a + 1, par["n_cv_repeats"])
+}
+print(f"adjusted Rand index between the fold assignments of the repeats: {cv_repeat_ari}", flush=True)
+if cv_repeat_ari and np.mean(list(cv_repeat_ari.values())) > 0.8:
+  print("WARNING: the repeats of the cross-validation are nearly the same folds (adjusted Rand index above 0.8)", flush=True)
+
+print(">> Check which metrics the dataset has enough donors for", flush=True)
+donors_per_label = pd.DataFrame({"donor": donor, "label": label}).groupby("label")["donor"].nunique()
+per_study = pd.DataFrame({"study": study, "label": label, "donor": donor}).groupby("study").agg(
+  labels=("label", "nunique"), donors=("donor", "nunique")
+)
+training_donors = min(
+  pd.DataFrame({"donor": donor, "label": label})[folds[:, repeat] != fold].groupby("label")["donor"].nunique().reindex(donors_per_label.index).fillna(0).min()
+  for repeat in range(par["n_cv_repeats"])
+  for fold in range(n_folds)
+)
+applicability = {
+  # the label kNN of the halves: 20 donors of each label
+  "label_halves": bool(donors_per_label.min() >= 20),
+  # the label kNN within studies: 3 studies with every label and 4 donors
+  "label_within_study": bool(((per_study["labels"] == n_labels) & (per_study["donors"] >= 4)).sum() >= 3),
+  # the probes: 10 donors of each label in every training fold
+  "label_probe": bool(training_donors >= 10),
+}
+
+
+def merge_rare_levels(values, minimum):
+  """An ordinal outcome with each level of fewer than \\`minimum\\` donors merged into an adjacent
+  level: the level with the fewest donors into its neighbour with fewer donors (the only one,
+  at an end), until every level has enough or one is left. Merged levels are named by their
+  levels joined with "/", e.g. "G1/G1-G2". Also the number of donors whose level was merged."""
+  values = values.cat.remove_unused_categories()
+  groups = [[level] for level in values.cat.categories]
+  merged_donors = 0
+  while len(groups) > 1:
+    counts = [donor[values.isin(group).to_numpy()].nunique() for group in groups]
+    i = int(np.argmin(counts))
+    if counts[i] >= minimum:
+      break
+    j = 1 if i == 0 else i - 1 if i == len(groups) - 1 or counts[i - 1] <= counts[i + 1] else i + 1
+    merged_donors += counts[i]
+    first, last = sorted((i, j))
+    groups[first:last + 1] = [groups[first] + groups[last]]
+  names = ["/".join(group) for group in groups]
+  mapping = {level: name for group, name in zip(groups, names) for level in group}
+  merged = pd.Categorical(values.astype(object).map(mapping), categories=names, ordered=True)
+  return pd.Series(merged, index=values.index), merged_donors
+
+
+rare_values = {}
+for name, values in outcomes.items():
+  kind = outcome_types[name]
+  known = values.notna()
+  rare_values[name] = {"merged_donors": 0, "missing_donors": 0}
+  if kind in ("binary", "nominal"):
+    # values of fewer than 20 donors are missing
+    donors_per_value = pd.DataFrame({"donor": donor[known], "value": values[known]}).groupby("value")["donor"].nunique()
+    rare = donors_per_value[donors_per_value < 20].index
+    if len(rare) and not par["ignore_applicability"]:
+      rare_values[name]["missing_donors"] = int(donor[values.isin(rare)].nunique())
+      print(f"{name}: values with fewer than 20 donors are missing: {list(rare)} ({rare_values[name]['missing_donors']} donors)", flush=True)
+      outcomes[name] = values = values.where(~values.isin(rare))
+    applicability[f"outcome_{name}"] = bool(values.nunique() >= 2)
+  else:
+    if kind == "ordinal" and not par["ignore_applicability"]:
+      merged, rare_values[name]["merged_donors"] = merge_rare_levels(values, 20)
+      if rare_values[name]["merged_donors"]:
+        print(f"{name}: levels with fewer than 20 donors merged into adjacent ones: {list(merged.cat.categories)} ({rare_values[name]['merged_donors']} donors moved)", flush=True)
+      outcomes[name] = values = merged
+    applicability[f"outcome_{name}"] = bool(donor[known].nunique() >= 20 and values[known].nunique() >= 2)
+for name, (time, event) in survival_columns.items():
+  applicability[f"outcome_{name}"] = bool(donor[time.notna()].nunique() >= 20 and donor[event == 1].nunique() >= 50)
+for key, value in applicability.items():
+  print(f"{key}: {'applicable' if value else 'not applicable'}", flush=True)
+if par["ignore_applicability"]:
+  print("WARNING: --ignore_applicability is set, so every metric is run", flush=True)
+  applicability = {key: True for key in applicability}
 
 print(">> Create the dataset", flush=True)
 output_dataset = subset_h5ad_by_format(adata, config, "output_dataset")
@@ -3948,12 +4450,25 @@ output_solution = ad.AnnData(
     {
       "label": pd.Categorical(label.to_numpy()),
       "donor_id": pd.Categorical(donor.to_numpy()),
+      "study": pd.Categorical(study.to_numpy()),
+      "cv_group": pd.Categorical(cv_group.to_numpy()),
+      "replicate_group": pd.Categorical(replicate_group.to_numpy()),
+      **({"replicate_region": pd.Categorical(replicate_region.to_numpy())} if replicate_region is not None else {}),
+      **({"pair_id": pd.Categorical(pair_id.to_numpy()), "pair_role": pd.Categorical(pair_role.to_numpy())} if pair_id is not None else {}),
       **{column: pd.Categorical(values.to_numpy()) for column, values in technical.items()},
       **{
-        column: values.to_numpy(dtype=np.float64) if pd.api.types.is_numeric_dtype(values) else pd.Categorical(values.to_numpy())
-        for column, values in covariates.items()
+        column: values.to_numpy(dtype=np.float64)
+        if pd.api.types.is_numeric_dtype(values)
+        else values.array if isinstance(values.dtype, pd.CategoricalDtype) else pd.Categorical(values.to_numpy())
+        for column, values in {**outcomes, **clinical}.items()
+      },
+      **{
+        f"{name}_{part}": values.to_numpy(dtype=np.float64)
+        for name, columns in survival_columns.items()
+        for part, values in zip(("time", "event"), columns)
       },
       **{f"half_{repeat}": halves[:, repeat] for repeat in range(par["n_split_repeats"])},
+      **{f"cv_{repeat}": folds[:, repeat] for repeat in range(par["n_cv_repeats"])},
     },
     index=pd.Index(samples),
   ),
@@ -3963,8 +4478,21 @@ output_solution.uns["label_name"] = label_name
 output_solution.uns["split_repeats"] = par["n_split_repeats"]
 if technical:
   output_solution.uns["technical_covariates"] = list(technical)
-if covariates:
-  output_solution.uns["covariates"] = list(covariates)
+output_solution.uns["cv_repeats"] = par["n_cv_repeats"]
+output_solution.uns["cv_folds"] = n_folds
+output_solution.uns["cv_grouping"] = cv_grouping
+output_solution.uns["applicability"] = applicability
+output_solution.uns["cv_folds_summary"] = cv_folds_summary
+output_solution.uns["cv_repeat_ari"] = cv_repeat_ari
+if rare_values:
+  output_solution.uns["outcome_rare_values"] = rare_values
+if pair_id is not None:
+  output_solution.uns["paired"] = True
+if outcome_types:
+  output_solution.uns["outcomes"] = list(outcome_types)
+  output_solution.uns["outcome_types"] = list(outcome_types.values())
+if clinical or (par["survival_clinical"] and survival_columns):
+  output_solution.uns["survival_clinical"] = [c for c in par["survival_clinical"] if c in outcomes or c in clinical]
 print("solution:", output_solution, flush=True)
 
 print(">> Write data", flush=True)

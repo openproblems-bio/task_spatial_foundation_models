@@ -38,14 +38,74 @@ arguments:
       together in the splits, and are never each other's neighbours in the metrics. If
       it is missing, each sample is its own donor.
     default: donor_id
+  - name: "--obs_outcomes"
+    type: "string"
+    multiple: true
+    description: |
+      Other sample-level variables than the label, as `name:type[:spec]`, for
+      `knn_covariates_halves`, the probes and the `clinical_variables` control. `name` is a
+      column of .obs, and `type` one of `binary`, `nominal`, `continuous`,
+      `ordinal` with its levels from lowest to highest (`grade:ordinal:G1<G2<G3`), or
+      `survival` with the columns of the follow-up time and of the event
+      (`os:survival:os_time,os_event`; an event is a number above 0 or a word such as
+      `dead`). Values such as "unknown" are missing; a survival outcome must be the same for
+      all samples of a donor, any other the same for all cells of a sample, and is missing
+      where it differs. A categorical outcome that determines the label (a finer version of
+      it) is skipped.
+    required: false
   - name: "--obs_covariates"
     type: "string"
     multiple: true
     description: |
-      The .obs columns with other sample-level variables than the label, such as the
-      grade or stage of a tumor, for `knn_covariates_halves`. A column of numbers (at least 90%
-      of its values; the others are missing) is continuous, any other categorical. Values such as "unknown" are missing, and a
-      categorical column that determines the label (a finer version of it) is skipped.
+      As `--obs_outcomes`, with the type of each column found automatically: a column of
+      numbers (at least 90% of its values; the others are missing) is continuous, any
+      other nominal.
+    required: false
+  - name: "--obs_sex"
+    type: "string"
+    description: |
+      The .obs column with the sex of each sample, added as a nominal outcome if it is in
+      the dataset and not declared otherwise: any representation of expression should
+      capture it. Empty to leave it out.
+    default: sex
+  - name: "--survival_clinical"
+    type: "string"
+    multiple: true
+    description: |
+      The .obs columns of the clinical variables, such as stage and age, of a clinical-only
+      survival model that `probe_survival` compares the representations with.
+    required: false
+  - name: "--obs_study"
+    type: "string"
+    description: |
+      The .obs column with the study of each sample. The cross-validation folds of the
+      probes keep studies together, and the within-study label metric compares samples of
+      the same study. If it is missing, all samples are of one study.
+    default: dataset_id
+  - name: "--obs_replicate_group"
+    type: "string"
+    description: |
+      The .obs column whose samples of the same label `replicate_rank_halves` expects to be
+      near each other, such as replicates of a tumor. If it is missing, the donor.
+    default: donor_id
+  - name: "--obs_replicate_region"
+    type: "string"
+    description: |
+      The .obs column with the region a sample was taken from, such as the core or the
+      border of a tumor, which tells `replicate_rank_halves` apart replicates of the same
+      region from those of different regions. Optional.
+    required: false
+  - name: "--obs_pair_id"
+    type: "string"
+    description: |
+      The .obs column that pairs samples, such as a normal and a tumor sample of the same
+      donor, for `direction_coherence` and `direction_probe`. With `--obs_pair_role`.
+    required: false
+  - name: "--obs_pair_role"
+    type: "string"
+    description: |
+      The .obs column with the role of each sample in its pair: `reference` (e.g. the
+      normal sample) or `target` (e.g. the tumor sample).
     required: false
   - name: "--n_split_repeats"
     type: "integer"
@@ -57,6 +117,26 @@ arguments:
     type: "integer"
     description: "A seed for the halves."
     default: 0
+  - name: "--n_cv_repeats"
+    type: "integer"
+    description: |
+      Number of times the samples are split into 5 cross-validation folds for the probes,
+      stratified by label and grouped by study (studies that share a donor are one group).
+      If fewer than 5 groups have every label, the folds are grouped by donor instead.
+    default: 3
+  - name: "--ignore_applicability"
+    type: "boolean"
+    description: |
+      Run every metric, even those for which the dataset has too few donors: 20 donors of
+      each label for the label metrics of the halves, 3 studies with every label and 4
+      donors for the within-study metric, 10 donors of each label in every training fold
+      for the probes, 20 donors with a value of an outcome (of each value, for a binary or
+      nominal one, whose rarer values are missing; an ordinal level of fewer donors is merged
+      into an adjacent level) and 50 events for a survival outcome. For tests on small
+      datasets only.
+    default: false
+    info:
+      test_default: true
   - name: "--seed"
     type: "integer"
     description: "A seed for the random split of the placeholder label."

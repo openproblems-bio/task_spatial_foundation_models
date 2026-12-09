@@ -108,6 +108,51 @@ argument_groups:
             \ the same side of\nevery split, and are never each other's neighbours\
             \ in the metrics.\n"
           required: false
+        - type: "string"
+          name: "study"
+          description: "The study of each sample. The within-study label metric only\
+            \ compares samples of\nthe same study.\n"
+          required: false
+        - type: "string"
+          name: "cv_group"
+          description: "The group that the cross-validation folds keep together: the\
+            \ study (studies that\nshare a donor are one group), or the donor if too\
+            \ few studies have every label\n(`.uns[\"cv_grouping\"]`).\n"
+          required: false
+        - type: "string"
+          name: "replicate_group"
+          description: "The group of each sample whose samples of the same label `replicate_rank_halves`\n\
+            expects to be near each other: by default, the donor.\n"
+          required: false
+        - type: "string"
+          name: "replicate_region"
+          description: "The region a sample was taken from, such as the core or the\
+            \ border of a tumor."
+          required: false
+        - type: "string"
+          name: "pair_id"
+          description: "The pair of a sample, such as the donor of a normal and a\
+            \ tumor sample, for the\ndirectional metrics; missing for a sample without\
+            \ a pair.\n"
+          required: false
+        - type: "string"
+          name: "pair_role"
+          description: "The role of a sample in its pair, `reference` (e.g. normal)\
+            \ or `target` (e.g. tumor)."
+          required: false
+        - type: "integer"
+          name: "cv_0"
+          description: "The cross-validation fold of each sample in repeat 0, and\
+            \ likewise `cv_<r>` for\neach of the `.uns[\"cv_repeats\"]` repeats: 5\
+            \ folds stratified by label and grouped\nby `cv_group`, for the probes\
+            \ and the aggregations that learn from the labels.\n"
+          required: false
+        - type: "integer"
+          name: "half_0"
+          description: "The half (0 or 1) of each sample in repeat 0 of the splits\
+            \ into halves, and\nlikewise `half_<r>` for each of the `.uns[\"split_repeats\"\
+            ]` repeats.\n"
+          required: false
         uns:
         - type: "string"
           name: "label_name"
@@ -123,11 +168,25 @@ argument_groups:
           multiple: true
           required: false
         - type: "string"
-          name: "covariates"
+          name: "outcomes"
           description: "Other sample-level variables than the label, such as the grade\
-            \ of a tumor, for\n`knn_covariates_halves`. Each is a column of `.obs`,\
-            \ with numbers for a\ncontinuous variable and categories otherwise; missing\
-            \ values are NA. Absent if\nthere are none.\n"
+            \ of a tumor, each a\ncolumn of `.obs` with the value of each sample (missing\
+            \ values are NA): numbers\nfor a continuous variable, ordered categories\
+            \ for an ordinal one, categories\notherwise. A survival outcome `<name>`\
+            \ is two columns, `<name>_time` (the\nfollow-up) and `<name>_event` (1\
+            \ for an event, 0 if censored). Absent if there\nare none.\n"
+          multiple: true
+          required: false
+        - type: "string"
+          name: "outcome_types"
+          description: "The type of each outcome, in the order of `.uns[\"outcomes\"\
+            ]`: `binary`,\n`nominal`, `ordinal`, `continuous` or `survival`.\n"
+          multiple: true
+          required: false
+        - type: "string"
+          name: "survival_clinical"
+          description: "The columns of `.obs` with the clinical variables of the clinical-only\
+            \ survival\nmodel of `probe_survival`. Absent if there are none.\n"
           multiple: true
           required: false
         - type: "integer"
@@ -136,6 +195,54 @@ argument_groups:
             \ by label:\n`.obs[\"half_<r>\"]` (0 or 1) is the half of each sample\
             \ in repeat r. Each half is\nheld out once per repeat, for the `_halves`\
             \ metrics and the aggregations that\nlearn from the labels.\n"
+          required: false
+        - type: "boolean"
+          name: "paired"
+          description: "Whether the samples are paired (`.obs[\"pair_id\"]` and `.obs[\"\
+            pair_role\"]`)."
+          required: false
+        - type: "integer"
+          name: "cv_folds_summary"
+          description: "A mapping of each fold of each repeat (`repeat_<r>_fold_<f>`)\
+            \ to its number of samples\nand its number of samples of each label.\n"
+          required: false
+        - type: "double"
+          name: "cv_repeat_ari"
+          description: "A mapping of each pair of repeats (`<a>_<b>`) to the adjusted\
+            \ Rand index of their fold\nassignments: near 1, the repeats are nearly\
+            \ the same folds.\n"
+          required: false
+        - type: "integer"
+          name: "outcome_rare_values"
+          description: "A mapping of each outcome to the number of donors whose value\
+            \ was set to missing (a\nbinary or nominal value of fewer than 20 donors)\
+            \ or merged into an adjacent level (an\nordinal level of fewer than 20\
+            \ donors).\n"
+          required: false
+        - type: "integer"
+          name: "cv_repeats"
+          description: "Number of repeats of the cross-validation: `.obs[\"cv_<r>\"\
+            ]` is the fold of each\nsample in repeat r.\n"
+          required: false
+        - type: "integer"
+          name: "cv_folds"
+          description: "Number of folds of the cross-validation, 5 unless there are\
+            \ fewer groups."
+          required: false
+        - type: "string"
+          name: "cv_grouping"
+          description: "What the cross-validation folds keep together, `study` or\
+            \ `donor`."
+          required: false
+        - type: "boolean"
+          name: "applicability"
+          description: "A mapping of the thresholds of `process_dataset` to whether\
+            \ the dataset passes\nthem: `label_halves` (20 donors of each label),\
+            \ `label_within_study` (3 studies\nwith every label and 4 donors), `label_probe`\
+            \ (10 donors of each label in every\ntraining fold) and `outcome_<name>`\
+            \ for each outcome (20 donors with a value, of\neach value for a categorical\
+            \ one, and 50 events for survival). A metric for which\nthe dataset fails\
+            \ its threshold exits with code 99 (not applicable).\n"
           required: false
         - type: "string"
           name: "dataset_id"
@@ -314,7 +421,7 @@ build_info:
   output: "target/executable/control_methods/technical_variables"
   executable: "target/executable/control_methods/technical_variables/technical_variables"
   viash_version: "0.9.7"
-  git_commit: "54d01dba852fb2115d8e56a0c4b19cd8c999b861"
+  git_commit: "7a1abe58f083bc3930e40fc7fcd90142daac4743"
   git_remote: "https://github.com/openproblems-bio/task_spatial_foundation_models"
 package_config:
   name: "task_spatial_foundation_models"
@@ -338,7 +445,7 @@ package_config:
     test_resources:
     - path: "lamin://openproblems-bio/openproblems-staging/artifact/NcNUHGCs1hm3sYJ70005"
       dest: "resources_test/common/cxg_mouse_pancreas_atlas/dataset.anndata.zarr"
-    - path: "lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0002"
+    - path: "lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0003"
       dest: "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas"
       strip_prefix: "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/"
     - path: "lamin://openproblems-bio/openproblems-staging/artifact/86dwEfcBOtqwT7jD0002"

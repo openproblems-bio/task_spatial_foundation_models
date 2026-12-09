@@ -1,0 +1,102 @@
+__merge__: ../../api/comp_metric.yaml
+
+name: map_batch_excess_halves
+
+info:
+  # see `run_benchmark`: which outputs and datasets it is run on
+  supports_supervised: true
+  requires_splits: true
+  requires_technical_covariates: true
+  metrics:
+    - name: map_batch_excess_halves
+      label: Excess batch mAP@R (held-out halves)
+      summary: "How much more the nearest samples of other donors share the technical variables of a sample than the label explains, within held-out halves of the donors."
+      description: |
+        For each technical variable of the solution (`.uns["technical_covariates"]`, such
+        as the assay or the study), the samples of other donors are ranked by Euclidean
+        distance around each sample, and scored by the mean average precision at R
+        (mAP@R) of its value, as in `map_label_halves`. The null is the same with the
+        values shuffled among the samples of each label, `--n_permutations` times: what
+        the label explains, as samples of the same label are near each other and share
+        technical variables where the label is confounded with them. The score is the
+        observed mAP@R minus the mean of the null, averaged over the technical variables:
+        0 means no batch structure beyond the label, so lower is better.
+
+        The representations of the held-out half are preprocessed as for every metric
+        (features that do not vary dropped, z-scored, blocks of features weighed equally,
+        projected on up to 50 principal components; see `src/utils/evaluation.py`), fitted
+        on that half.
+        It is computed in each held-out half of the solution's splits (the donors split
+        into two halves, stratified by label, `.uns["split_repeats"]` times), and
+        averaged over the halves; the score of each half, their standard deviation and
+        the extras of each half are extra fields. For an aggregation that learns from the
+        labels, such as AB-MIL, the held-out half is embedded by the model trained on the
+        other half, and the score is flagged as `supervised`.
+
+        Extra fields, for each technical variable: the observed mAP@R, the mean and
+        standard deviation of the null, the permutation p-value, the number of samples
+        scored, and the vote of the `--n_neighbors` nearest samples, scored as in SPARE
+        (`spare_f1`).
+      references:
+        bibtex:
+          - |
+            @inproceedings{shitov2025benchmarking,
+              title = {Benchmarking Sample Representations from Single-Cell Data: Metrics for Biologically Meaningful Embeddings},
+              author = {Shitov, Vladimir and Moghareh Dehkordi, Mohammad and Luecken, Malte D},
+              booktitle = {ICLR 2025 Workshops},
+              year = {2025},
+              url = {https://openreview.net/forum?id=IoRv5afWtb}
+            }
+          - |
+            @inproceedings{musgrave2020metric,
+              title = {A Metric Learning Reality Check},
+              author = {Musgrave, Kevin and Belongie, Serge and Lim, Ser-Nam},
+              booktitle = {European Conference on Computer Vision},
+              pages = {681--699},
+              year = {2020}
+            }
+      min: -1
+      max: 1
+      maximize: false
+      role: ranked
+
+arguments:
+  - name: "--n_neighbors"
+    type: integer
+    default: 5
+    description: Number of nearest samples of other donors in the vote of `spare_f1`.
+  - name: "--n_permutations"
+    type: integer
+    default: 200
+    description: Number of shuffles of the technical variables within each label in the null.
+  - name: "--seed"
+    type: integer
+    default: 0
+    description: A seed for the shuffles.
+  - name: "--covariates"
+    type: string
+    multiple: true
+    description: |
+      The columns of the solution's `.obs` to score. By default, those listed in
+      `.uns["technical_covariates"]` of the solution.
+    info:
+      # the test dataset has none
+      test_default: label
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/utils/evaluation.py
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+    setup:
+      - type: python
+        packages: scikit-learn
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [lowtime, lowmem, lowcpu]

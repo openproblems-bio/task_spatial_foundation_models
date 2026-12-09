@@ -100,6 +100,18 @@ argument_groups:
           profiles of a sample are aggregated by their mean, and by
           `cell_type_mean_proportions`, with the proportions of their cells. The
           controls, and methods with `info.pseudobulk: false`, are not run on it.
+  - name: Consistency
+    arguments:
+      - name: "--consistency"
+        type: boolean
+        default: true
+        description: |
+          Also aggregate perturbed copies of every sample (two halves of its cells, and
+          subsamples of 50, 100 and 200 cells; `data_processors/perturb_samples`), with the
+          samples, for the consistency metrics `split_half_rank_halves` and
+          `invariance_cells_halves`. On the cells, a method's embedding is repeated for the
+          copies, so methods do not run again; on the pseudobulk inputs, the methods embed
+          the pseudobulk of the copies. The scores belong to the results of the samples.
   - name: Method filtering
     description: |
       Use these arguments to filter methods by name. By default, all methods are
@@ -203,9 +215,11 @@ dependencies:
   - name: reporting/process_task_results
     repository: openproblems
   - name: data_processors/pseudobulk
+  - name: data_processors/perturb_samples
   - name: control_methods/no_information
   - name: control_methods/true_label_embedding
   - name: control_methods/technical_variables
+  - name: control_methods/clinical_variables
   - name: methods/pca
   - name: methods/cell_type_proportions
   - name: methods/hvg_expression
@@ -236,16 +250,22 @@ dependencies:
   - name: aggregations/gloscope
   - name: aggregations/mofa
   - name: aggregations/abmil
+  - name: aggregations/mil_mean
   - name: aggregations/pulsar
   - name: metrics/balanced_accuracy
-  - name: metrics/knn_label
-  - name: metrics/knn_batch
-  - name: metrics/balanced_accuracy_halves
-  - name: metrics/knn_label_halves
-  - name: metrics/knn_batch_halves
-  - name: metrics/knn_batch_excess
-  - name: metrics/knn_batch_excess_halves
+  - name: metrics/probe_categorical
+  - name: metrics/probe_ordinal
+  - name: metrics/probe_continuous
+  - name: metrics/probe_survival
+  - name: metrics/map_label_within_study_halves
+  - name: metrics/map_label_halves
+  - name: metrics/map_batch_excess_halves
   - name: metrics/knn_covariates_halves
+  - name: metrics/replicate_rank_halves
+  - name: metrics/direction_coherence
+  - name: metrics/direction_probe
+  - name: metrics/split_half_rank_halves
+  - name: metrics/invariance_cells_halves
 
 runners:
   - type: nextflow

@@ -455,9 +455,9 @@ ENV OPENBLAS_NUM_THREADS=4
 ENV MKL_NUM_THREADS=4
 ENV NUMBA_NUM_THREADS=4
 LABEL org.opencontainers.image.description="Companion container for running component methods scgpt_spatial"
-LABEL org.opencontainers.image.created="2026-12-09T16:29:17Z"
+LABEL org.opencontainers.image.created="2026-12-09T19:22:25Z"
 LABEL org.opencontainers.image.source="https://github.com/bowang-lab/scGPT-spatial"
-LABEL org.opencontainers.image.revision="54d01dba852fb2115d8e56a0c4b19cd8c999b861"
+LABEL org.opencontainers.image.revision="7a1abe58f083bc3930e40fc7fcd90142daac4743"
 LABEL org.opencontainers.image.version="build_main"
 
 VIASHDOCKER

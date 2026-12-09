@@ -454,9 +454,9 @@ ENV OPENBLAS_NUM_THREADS=4
 ENV MKL_NUM_THREADS=4
 ENV NUMBA_NUM_THREADS=4
 LABEL org.opencontainers.image.description="Companion container for running component aggregations abmil"
-LABEL org.opencontainers.image.created="2026-12-09T16:29:18Z"
+LABEL org.opencontainers.image.created="2026-12-09T19:22:25Z"
 LABEL org.opencontainers.image.source="https://github.com/openproblems-bio/task_spatial_foundation_models"
-LABEL org.opencontainers.image.revision="54d01dba852fb2115d8e56a0c4b19cd8c999b861"
+LABEL org.opencontainers.image.revision="7a1abe58f083bc3930e40fc7fcd90142daac4743"
 LABEL org.opencontainers.image.version="build_main"
 
 VIASHDOCKER
@@ -582,28 +582,40 @@ function ViashHelp {
   echo "sums"
   echo "the weighted embeddings into one vector per sample, and predicts the label of"
   echo "the"
-  echo "sample from it, all trained together on the labels."
-  echo ""
-  echo "Unlike the other aggregations, it learns from the labels. So for each split of"
+  echo "sample from it, all trained together on the labels. \`mil_mean\` is the same with"
   echo "the"
-  echo "solution (the donors split into two halves, stratified by label, repeated"
-  echo "\`.uns[\"split_repeats\"]\` times), a model is trained on one half and embeds the"
-  echo "other,"
-  echo "held-out half, whose labels it has not seen. For each split, the output keeps"
-  echo "the"
-  echo "held-out samples, their embeddings and the labels the model predicts for them,"
-  echo "in"
-  echo "\`.uns[\"splits\"]\`. The metrics are computed within each held-out half from these,"
-  echo "and"
-  echo "\`balanced_accuracy_halves\` scores the predictions. As the format needs one"
-  echo "representation per sample, \`.obsm[\"X_emb\"]\` is the mean predicted probability of"
-  echo "each"
-  echo "label over the splits in which the sample was held out; no metric uses it."
+  echo "attention replaced by the mean, to tell what the attention adds."
   echo ""
-  echo "Each embedding dimension is standardized with the cells of the training half. At"
+  echo "Unlike the other aggregations, it learns from the labels, so it never embeds a"
+  echo "sample"
+  echo "it was trained on:"
+  echo ""
+  echo "* for each split of the solution into halves (the donors split into two halves,"
+  echo "  stratified by label, \`.uns[\"split_repeats\"]\` times), a model is trained on one"
+  echo "half"
+  echo "  and embeds the other, held-out half: \`.uns[\"splits\"]\` keeps the held-out"
+  echo "samples,"
+  echo "  their embeddings and predicted labels, for the metrics of the halves;"
+  echo "* for each fold of the solution's cross-validation (\`.uns[\"cv_repeats\"]\`"
+  echo "repeats), a"
+  echo "  model is trained on the other folds and predicts the fold: \`.uns[\"cv_splits\"]\`"
+  echo "keeps"
+  echo "  the held-out samples and the probability of each label (in the order of"
+  echo "  \`.uns[\"labels\"]\`), which \`balanced_accuracy\` scores."
+  echo ""
+  echo "As the format needs one representation per sample, \`.obsm[\"X_emb\"]\` is the mean"
+  echo "predicted probability of each label over the halves in which the sample was held"
+  echo "out;"
+  echo "no metric uses it."
+  echo ""
+  echo "Each embedding dimension is standardized with the cells of the training samples."
+  echo "At"
   echo "most \`--max_cells\` random cells of a sample are used in each training step, and"
   echo "the"
-  echo "loss weighs the labels equally."
+  echo "loss weighs the labels equally. A fifth of the training donors is held out for"
+  echo "validation: training stops after \`--patience\` epochs without a lower validation"
+  echo "loss"
+  echo "(at most \`--max_epochs\`), and keeps the weights with the lowest."
   echo ""
   echo "Arguments:"
   echo "    --input_dataset"
@@ -626,10 +638,24 @@ function ViashHelp {
   echo "        example:"
   echo "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/solution.anndata.zarr"
   echo ""
-  echo "    --epochs"
+  echo "    --max_epochs"
   echo "        type: integer"
-  echo "        default: 50"
-  echo "        Number of passes over the training samples."
+  echo "        default: 100"
+  echo "        The maximum number of passes over the training samples."
+  echo ""
+  echo "    --patience"
+  echo "        type: integer"
+  echo "        default: 10"
+  echo "        Training stops after this many epochs without a lower loss on the"
+  echo "        validation donors,"
+  echo "        and keeps the weights with the lowest."
+  echo ""
+  echo "    --validation_fraction"
+  echo "        type: double"
+  echo "        default: 0.2"
+  echo "        The fraction of the training donors (grouped by donor, stratified by"
+  echo "        label) whose"
+  echo "        loss decides when training stops."
   echo ""
   echo "    --max_cells"
   echo "        type: integer"
@@ -654,7 +680,8 @@ function ViashHelp {
   echo "    --seed"
   echo "        type: integer"
   echo "        default: 0"
-  echo "        A seed for the splits, the cells drawn and the initial weights."
+  echo "        A seed for the validation donors, the cells drawn and the initial"
+  echo "        weights."
   echo ""
   echo "Viash built in Computational Requirements:"
   echo "    ---cpus=INT"
@@ -750,15 +777,37 @@ while [[ $# -gt 0 ]]; do
             VIASH_PAR_INPUT_SOLUTION=$(ViashRemoveFlags "$1")
             shift 1
             ;;
-        --epochs)
-            [ -n "$VIASH_PAR_EPOCHS" ] && ViashError Bad arguments for option \'--epochs\': \'$VIASH_PAR_EPOCHS\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
-            VIASH_PAR_EPOCHS="$2"
-            [ $# -lt 2 ] && ViashError Not enough arguments passed to --epochs. Use "--help" to get more information on the parameters. && exit 1
+        --max_epochs)
+            [ -n "$VIASH_PAR_MAX_EPOCHS" ] && ViashError Bad arguments for option \'--max_epochs\': \'$VIASH_PAR_MAX_EPOCHS\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
+            VIASH_PAR_MAX_EPOCHS="$2"
+            [ $# -lt 2 ] && ViashError Not enough arguments passed to --max_epochs. Use "--help" to get more information on the parameters. && exit 1
             shift 2
             ;;
-        --epochs=*)
-            [ -n "$VIASH_PAR_EPOCHS" ] && ViashError Bad arguments for option \'--epochs=*\': \'$VIASH_PAR_EPOCHS\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
-            VIASH_PAR_EPOCHS=$(ViashRemoveFlags "$1")
+        --max_epochs=*)
+            [ -n "$VIASH_PAR_MAX_EPOCHS" ] && ViashError Bad arguments for option \'--max_epochs=*\': \'$VIASH_PAR_MAX_EPOCHS\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
+            VIASH_PAR_MAX_EPOCHS=$(ViashRemoveFlags "$1")
+            shift 1
+            ;;
+        --patience)
+            [ -n "$VIASH_PAR_PATIENCE" ] && ViashError Bad arguments for option \'--patience\': \'$VIASH_PAR_PATIENCE\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
+            VIASH_PAR_PATIENCE="$2"
+            [ $# -lt 2 ] && ViashError Not enough arguments passed to --patience. Use "--help" to get more information on the parameters. && exit 1
+            shift 2
+            ;;
+        --patience=*)
+            [ -n "$VIASH_PAR_PATIENCE" ] && ViashError Bad arguments for option \'--patience=*\': \'$VIASH_PAR_PATIENCE\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
+            VIASH_PAR_PATIENCE=$(ViashRemoveFlags "$1")
+            shift 1
+            ;;
+        --validation_fraction)
+            [ -n "$VIASH_PAR_VALIDATION_FRACTION" ] && ViashError Bad arguments for option \'--validation_fraction\': \'$VIASH_PAR_VALIDATION_FRACTION\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
+            VIASH_PAR_VALIDATION_FRACTION="$2"
+            [ $# -lt 2 ] && ViashError Not enough arguments passed to --validation_fraction. Use "--help" to get more information on the parameters. && exit 1
+            shift 2
+            ;;
+        --validation_fraction=*)
+            [ -n "$VIASH_PAR_VALIDATION_FRACTION" ] && ViashError Bad arguments for option \'--validation_fraction=*\': \'$VIASH_PAR_VALIDATION_FRACTION\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
+            VIASH_PAR_VALIDATION_FRACTION=$(ViashRemoveFlags "$1")
             shift 1
             ;;
         --max_cells)
@@ -1028,8 +1077,14 @@ if [ -z ${VIASH_META_TEMP_DIR+x} ]; then
 fi
 
 # filling in defaults
-if [ -z ${VIASH_PAR_EPOCHS+x} ]; then
-  VIASH_PAR_EPOCHS="50"
+if [ -z ${VIASH_PAR_MAX_EPOCHS+x} ]; then
+  VIASH_PAR_MAX_EPOCHS="100"
+fi
+if [ -z ${VIASH_PAR_PATIENCE+x} ]; then
+  VIASH_PAR_PATIENCE="10"
+fi
+if [ -z ${VIASH_PAR_VALIDATION_FRACTION+x} ]; then
+  VIASH_PAR_VALIDATION_FRACTION="0.2"
 fi
 if [ -z ${VIASH_PAR_MAX_CELLS+x} ]; then
   VIASH_PAR_MAX_CELLS="1000"
@@ -1062,9 +1117,21 @@ if [ ! -z "$VIASH_PAR_INPUT_SOLUTION" ] && [ ! -e "$VIASH_PAR_INPUT_SOLUTION" ];
 fi
 
 # check whether parameters values are of the right type
-if [[ -n "$VIASH_PAR_EPOCHS" ]]; then
-  if ! [[ "$VIASH_PAR_EPOCHS" =~ ^[-+]?[0-9]+$ ]]; then
-    ViashError '--epochs' has to be an integer. Use "--help" to get more information on the parameters.
+if [[ -n "$VIASH_PAR_MAX_EPOCHS" ]]; then
+  if ! [[ "$VIASH_PAR_MAX_EPOCHS" =~ ^[-+]?[0-9]+$ ]]; then
+    ViashError '--max_epochs' has to be an integer. Use "--help" to get more information on the parameters.
+    exit 1
+  fi
+fi
+if [[ -n "$VIASH_PAR_PATIENCE" ]]; then
+  if ! [[ "$VIASH_PAR_PATIENCE" =~ ^[-+]?[0-9]+$ ]]; then
+    ViashError '--patience' has to be an integer. Use "--help" to get more information on the parameters.
+    exit 1
+  fi
+fi
+if [[ -n "$VIASH_PAR_VALIDATION_FRACTION" ]]; then
+  if ! [[ "$VIASH_PAR_VALIDATION_FRACTION" =~ ^[-+]?(\.[0-9]+|[0-9]+(\.[0-9]*)?)([eE][-+]?[0-9]+)?$ ]]; then
+    ViashError '--validation_fraction' has to be a double. Use "--help" to get more information on the parameters.
     exit 1
   fi
 fi
@@ -1263,10 +1330,7 @@ function interrupt {
 trap clean_up EXIT
 trap interrupt INT SIGINT
 cat > "\$tempscript" << 'VIASHMAIN'
-import anndata as ad
-import numpy as np
-import pandas as pd
-import torch
+import sys
 
 ## VIASH START
 # The following code has been auto-generated by Viash.
@@ -1275,7 +1339,9 @@ par = {
   'input_embedding': $( if [ ! -z ${VIASH_PAR_INPUT_EMBEDDING+x} ]; then echo "r'${VIASH_PAR_INPUT_EMBEDDING//\'/\'\"\'\"r\'}'"; else echo None; fi ),
   'output': $( if [ ! -z ${VIASH_PAR_OUTPUT+x} ]; then echo "r'${VIASH_PAR_OUTPUT//\'/\'\"\'\"r\'}'"; else echo None; fi ),
   'input_solution': $( if [ ! -z ${VIASH_PAR_INPUT_SOLUTION+x} ]; then echo "r'${VIASH_PAR_INPUT_SOLUTION//\'/\'\"\'\"r\'}'"; else echo None; fi ),
-  'epochs': $( if [ ! -z ${VIASH_PAR_EPOCHS+x} ]; then echo "int(r'${VIASH_PAR_EPOCHS//\'/\'\"\'\"r\'}')"; else echo None; fi ),
+  'max_epochs': $( if [ ! -z ${VIASH_PAR_MAX_EPOCHS+x} ]; then echo "int(r'${VIASH_PAR_MAX_EPOCHS//\'/\'\"\'\"r\'}')"; else echo None; fi ),
+  'patience': $( if [ ! -z ${VIASH_PAR_PATIENCE+x} ]; then echo "int(r'${VIASH_PAR_PATIENCE//\'/\'\"\'\"r\'}')"; else echo None; fi ),
+  'validation_fraction': $( if [ ! -z ${VIASH_PAR_VALIDATION_FRACTION+x} ]; then echo "float(r'${VIASH_PAR_VALIDATION_FRACTION//\'/\'\"\'\"r\'}')"; else echo None; fi ),
   'max_cells': $( if [ ! -z ${VIASH_PAR_MAX_CELLS+x} ]; then echo "int(r'${VIASH_PAR_MAX_CELLS//\'/\'\"\'\"r\'}')"; else echo None; fi ),
   'hidden_dim': $( if [ ! -z ${VIASH_PAR_HIDDEN_DIM+x} ]; then echo "int(r'${VIASH_PAR_HIDDEN_DIM//\'/\'\"\'\"r\'}')"; else echo None; fi ),
   'learning_rate': $( if [ ! -z ${VIASH_PAR_LEARNING_RATE+x} ]; then echo "float(r'${VIASH_PAR_LEARNING_RATE//\'/\'\"\'\"r\'}')"; else echo None; fi ),
@@ -1308,118 +1374,10 @@ dep = {
 
 ## VIASH END
 
+sys.path.append(meta["resources_dir"])
+import mil
 
-class GatedAttentionMIL(torch.nn.Module):
-  """Gated attention pooling of the cells of a sample, then a linear classifier (Ilse et al. 2018)."""
-
-  def __init__(self, n_dims, hidden_dim, n_labels):
-    super().__init__()
-    self.attention_v = torch.nn.Linear(n_dims, hidden_dim)
-    self.attention_u = torch.nn.Linear(n_dims, hidden_dim)
-    self.attention_w = torch.nn.Linear(hidden_dim, 1)
-    self.classifier = torch.nn.Linear(n_dims, n_labels)
-
-  def embed(self, cells):
-    """The embedding of a sample: the attention-weighted sum of the embeddings of its cells."""
-    gate = torch.tanh(self.attention_v(cells)) * torch.sigmoid(self.attention_u(cells))
-    attention = torch.softmax(self.attention_w(gate), dim=0)
-    return (attention * cells).sum(dim=0)
-
-  def forward(self, cells):
-    return self.classifier(self.embed(cells))
-
-
-print(">> Read input", flush=True)
-dataset = ad.read_zarr(par["input_dataset"])
-embedding = ad.read_zarr(par["input_embedding"])
-solution = ad.read_zarr(par["input_solution"])
-
-assert (embedding.obs_names == dataset.obs_names).all(), "the cells of the embedding and the dataset differ"
-assert "split_repeats" in solution.uns, "the solution has no halves: rerun process_dataset"
-
-X = np.asarray(embedding.obsm["X_emb"], dtype=np.float32)
-samples = solution.obs_names.to_numpy()
-labels = np.unique(solution.obs["label"].astype(str))
-y = pd.Categorical(solution.obs["label"].astype(str), categories=labels).codes.astype(np.int64)
-cells_of = pd.Series(np.arange(len(X))).groupby(dataset.obs["sample_id"].astype(str).to_numpy()).apply(np.asarray)
-missing = set(samples) - set(cells_of.index)
-assert not missing, f"the dataset has no cells of samples {sorted(missing)}"
-cells_of = [cells_of[s] for s in samples]
-device = "cuda" if torch.cuda.is_available() else "cpu"
-n_repeats = int(solution.uns["split_repeats"])
-print(f"{len(samples)} samples, labels {dict(zip(labels, np.bincount(y).tolist()))}, {X.shape[1]} dimensions, on {device}", flush=True)
-
-splits = {}
-probabilities = np.zeros((len(samples), len(labels)))
-print(f">> Train on one half of the donors and embed the other, for {n_repeats} x 2 halves", flush=True)
-for repeat in range(n_repeats):
-  half_of = solution.obs[f"half_{repeat}"].to_numpy()
-  for half in (0, 1):
-    i = 2 * repeat + half
-    held_out, train = np.flatnonzero(half_of == half), np.flatnonzero(half_of != half)
-    rng = np.random.default_rng(par["seed"] + i)
-    torch.manual_seed(par["seed"] + i)
-    # standardize each dimension with the cells of the training samples
-    train_cells = np.concatenate([cells_of[s] for s in train])
-    mean = X[train_cells].mean(axis=0)
-    std = X[train_cells].std(axis=0)
-    std[std == 0] = 1
-
-    def bag(sample, max_cells=None):
-      cells = cells_of[sample]
-      if max_cells is not None and len(cells) > max_cells:
-        cells = rng.choice(cells, max_cells, replace=False)
-      return torch.from_numpy((X[cells] - mean) / std).to(device)
-
-    model = GatedAttentionMIL(X.shape[1], par["hidden_dim"], len(labels)).to(device)
-    train_labels = np.unique(y[train])
-    # with very few samples, a half can have a single label: nothing to learn, so the
-    # model stays as initialized
-    if len(train_labels) > 1:
-      optimizer = torch.optim.Adam(model.parameters(), lr=par["learning_rate"], weight_decay=par["weight_decay"])
-      # the labels weigh equally, however many training samples have them
-      label_counts = np.bincount(y[train], minlength=len(labels)).astype(np.float32)
-      weights = np.where(label_counts > 0, len(train) / (len(train_labels) * np.maximum(label_counts, 1)), 0)
-      loss_function = torch.nn.CrossEntropyLoss(weight=torch.from_numpy(weights.astype(np.float32)).to(device))
-      model.train()
-      for epoch in range(par["epochs"]):
-        for sample in rng.permutation(train):
-          optimizer.zero_grad()
-          loss = loss_function(model(bag(sample, par["max_cells"]))[None], torch.tensor([y[sample]], device=device))
-          loss.backward()
-          optimizer.step()
-
-    # the held-out half, by a model that has not seen its labels: the embedding of each
-    # sample and its predicted label
-    model.eval()
-    with torch.no_grad():
-      embeddings = [model.embed(bag(s)) for s in held_out]
-      p = torch.softmax(model.classifier(torch.stack(embeddings)), dim=1).cpu().numpy()
-    probabilities[held_out] += p
-    splits[f"split_{repeat}_{half}"] = {
-      "held_out": samples[held_out].astype(str),
-      "predictions": labels[np.argmax(p, axis=1)].astype(str),
-      "embedding": torch.stack(embeddings).cpu().numpy().astype(np.float64),
-    }
-    print(f"split {i + 1} of {2 * n_repeats} done", flush=True)
-
-print(">> Write output", flush=True)
-output = ad.AnnData(
-  obs=pd.DataFrame(index=pd.Index(samples)),
-  # the format needs one representation per sample: the mean predicted probability of
-  # each label over the splits in which the sample was held out. The metrics use the
-  # embeddings of each split instead
-  obsm={"X_emb": probabilities / n_repeats},
-  uns={
-    "dataset_id": embedding.uns["dataset_id"],
-    "normalization_id": embedding.uns["normalization_id"],
-    "method_id": embedding.uns["method_id"],
-    "aggregation_id": meta["name"],
-    "splits": splits,
-  },
-)
-print(output, flush=True)
-output.write_zarr(par["output"])
+mil.run(par, meta, pooling="attention")
 VIASHMAIN
 python -B "\$tempscript" &
 wait "\$!"

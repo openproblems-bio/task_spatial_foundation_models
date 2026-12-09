@@ -32,7 +32,7 @@ info:
     - path: lamin://openproblems-bio/openproblems-staging/artifact/NcNUHGCs1hm3sYJ70005
       dest: resources_test/common/cxg_mouse_pancreas_atlas/dataset.anndata.zarr
     # created by scripts/create_test_resources/cxg_mouse_pancreas_atlas.py --upload
-    - path: lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0002
+    - path: lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0003
       dest: resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas
       strip_prefix: resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/
     # COMBAT blood atlas with a real sample-level label (16 samples, 2 per label), created by

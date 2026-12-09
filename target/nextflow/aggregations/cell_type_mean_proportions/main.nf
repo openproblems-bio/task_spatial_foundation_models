@@ -3219,7 +3219,7 @@ meta = [
                 {
                   "type" : "double",
                   "name" : "X_emb",
-                  "description" : "The representation of each sample. The rows are the samples, named as in\n`.obs[\\"sample_id\\"]` of the dataset.\n\nAn aggregation that learns from the labels, such as AB-MIL, has one\nrepresentation per split of the solution instead, of the held-out half only, in\n`.uns[\\"splits\\"]`: for each split, `held_out` (the held-out samples),\n`embedding` (their representations, in that order) and `predictions` (the\nlabels it predicts for them). The metrics use those.\n",
+                  "description" : "The representation of each sample. The rows are the samples, named as in\n`.obs[\\"sample_id\\"]` of the dataset.\n\nAn aggregation that learns from the labels, such as AB-MIL, has no\nrepresentation of the samples it was trained on, so its outputs per split are in\n`.uns[\\"splits\\"]` (for each split into halves: `held_out`, the held-out samples,\n`embedding`, their representations in that order, and `predictions`, their\npredicted labels) and `.uns[\\"cv_splits\\"]` (for each fold `cv_<r>_<f>` of the\ncross-validation: `held_out` and `probabilities`, of each label in the order of\n`.uns[\\"labels\\"]`). The metrics use those.\n",
                   "required" : true
                 }
               ],
@@ -3247,6 +3247,26 @@ meta = [
                   "name" : "aggregation_id",
                   "description" : "A unique identifier for the aggregation",
                   "required" : true
+                },
+                {
+                  "type" : "string",
+                  "name" : "representation_kind",
+                  "description" : "`features` (the default if absent), or `coordinates` for a representation whose\nscale carries the distances between samples, such as multidimensional scaling or\nfactors: the metrics then only center it, without z-scoring each dimension.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "feature_block_names",
+                  "description" : "Blocks of features that the metrics weigh equally, each as one feature, e.g. one\nper cell type and one for the proportions in `cell_type_mean_proportions`: the\nname of each block, with its first column in `feature_block_starts` and the column\nafter its last in `feature_block_ends` (integers). Absent if there are none.\n",
+                  "multiple" : true,
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "labels",
+                  "description" : "The labels, in the order of the probabilities of `.uns[\\"cv_splits\\"]`, for an aggregation that learns from them.",
+                  "multiple" : true,
+                  "required" : false
                 }
               ]
             }
@@ -3379,7 +3399,7 @@ meta = [
     "engine" : "docker",
     "output" : "target/nextflow/aggregations/cell_type_mean_proportions",
     "viash_version" : "0.9.7",
-    "git_commit" : "54d01dba852fb2115d8e56a0c4b19cd8c999b861",
+    "git_commit" : "7a1abe58f083bc3930e40fc7fcd90142daac4743",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_foundation_models"
   },
   "package_config" : {
@@ -3396,7 +3416,7 @@ meta = [
           "dest" : "resources_test/common/cxg_mouse_pancreas_atlas/dataset.anndata.zarr"
         },
         {
-          "path" : "lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0002",
+          "path" : "lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0003",
           "dest" : "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas",
           "strip_prefix" : "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/"
         },
@@ -3549,6 +3569,11 @@ output = ad.AnnData(
     "normalization_id": embedding.uns["normalization_id"],
     "method_id": embedding.uns["method_id"],
     "aggregation_id": meta["name"],
+    # one block of features per cell type, and one for the proportions, so that the
+    # metrics weigh each block as one feature, however many dimensions it has
+    "feature_block_names": np.array([*cell_types, "proportions"], dtype=str),
+    "feature_block_starts": np.array([*(i * n_dims for i in range(n_types)), n_types * n_dims]),
+    "feature_block_ends": np.array([*((i + 1) * n_dims for i in range(n_types)), n_types * n_dims + n_types]),
   },
 )
 print(output, flush=True)

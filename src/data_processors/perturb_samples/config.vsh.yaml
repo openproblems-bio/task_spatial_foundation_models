@@ -1,0 +1,72 @@
+name: perturb_samples
+namespace: data_processors
+label: Perturbed samples
+summary: "Adds perturbed copies of every sample to a dataset, or to a cell embedding, for the consistency metrics."
+description: |
+  Makes a combined set of cells: the cells of every sample, and perturbed copies of each
+  sample, whose sample ids are suffixed and whose cells are copies of its cells:
+
+  * `<sample>__h1` and `<sample>__h2`: the cells of the sample split at random into two
+    halves, stratified by cell type, for `split_half_rank_halves`;
+  * `<sample>__sub<n>`: `n` random cells of the sample (all if it has fewer), for each `n`
+    in `--sizes`, for `invariance_cells_halves`.
+
+  The aggregations run on the combined set unchanged, so that model-based ones such as
+  GloScope and MOFA see the originals and the copies together, and the metrics tell them
+  apart by the suffix. The donor of a copy is that of its sample (the solution is not
+  changed).
+
+  From a dataset, it writes the combined dataset (`--output`), with `.obs["source_cell"]`
+  the position of each cell in the input; `run_benchmark` builds the pseudobulk inputs of
+  the copies from it. With `--input_embedding`, the cell embedding of the original cells,
+  it also writes that embedding repeated for the combined set (`--output_embedding`):
+  cells are embedded independently of their sample, so a method never runs again for the
+  copies. If `--input` is already a combined dataset (with `.obs["source_cell"]`), only the
+  embedding is repeated, as `run_benchmark` does for each method.
+
+arguments:
+  - name: "--input"
+    __merge__: /src/api/file_dataset.yaml
+    required: true
+    direction: input
+  - name: "--input_embedding"
+    __merge__: /src/api/file_embedding.yaml
+    required: false
+    direction: input
+  - name: "--output"
+    __merge__: /src/api/file_dataset.yaml
+    required: false
+    direction: output
+  - name: "--output_embedding"
+    __merge__: /src/api/file_embedding.yaml
+    required: false
+    direction: output
+  - name: "--sizes"
+    type: integer
+    multiple: true
+    default: [50, 100, 200]
+    description: The numbers of cells of the subsampled copies of each sample.
+  - name: "--seed"
+    type: integer
+    default: 0
+    description: A seed for the halves and the subsamples.
+
+resources:
+  - type: python_script
+    path: script.py
+
+test_resources:
+  - type: python_script
+    path: /common/component_tests/run_and_check_output.py
+  - path: /resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas
+    dest: resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [midtime, highmem, lowcpu]

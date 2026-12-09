@@ -60,6 +60,11 @@ output = ad.AnnData(
     "normalization_id": embedding.uns["normalization_id"],
     "method_id": embedding.uns["method_id"],
     "aggregation_id": meta["name"],
+    # one block of features per cell type, and one for the proportions, so that the
+    # metrics weigh each block as one feature, however many dimensions it has
+    "feature_block_names": np.array([*cell_types, "proportions"], dtype=str),
+    "feature_block_starts": np.array([*(i * n_dims for i in range(n_types)), n_types * n_dims]),
+    "feature_block_ends": np.array([*((i + 1) * n_dims for i in range(n_types)), n_types * n_dims + n_types]),
   },
 )
 print(output, flush=True)

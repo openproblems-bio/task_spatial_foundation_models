@@ -3067,6 +3067,54 @@ meta = [
                   "name" : "donor_id",
                   "description" : "The donor of each sample. Samples of the same donor are on the same side of\nevery split, and are never each other's neighbours in the metrics.\n",
                   "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "study",
+                  "description" : "The study of each sample. The within-study label metric only compares samples of\nthe same study.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "cv_group",
+                  "description" : "The group that the cross-validation folds keep together: the study (studies that\nshare a donor are one group), or the donor if too few studies have every label\n(`.uns[\\"cv_grouping\\"]`).\n",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "replicate_group",
+                  "description" : "The group of each sample whose samples of the same label `replicate_rank_halves`\nexpects to be near each other: by default, the donor.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "replicate_region",
+                  "description" : "The region a sample was taken from, such as the core or the border of a tumor.",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "pair_id",
+                  "description" : "The pair of a sample, such as the donor of a normal and a tumor sample, for the\ndirectional metrics; missing for a sample without a pair.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "pair_role",
+                  "description" : "The role of a sample in its pair, `reference` (e.g. normal) or `target` (e.g. tumor).",
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "cv_0",
+                  "description" : "The cross-validation fold of each sample in repeat 0, and likewise `cv_<r>` for\neach of the `.uns[\\"cv_repeats\\"]` repeats: 5 folds stratified by label and grouped\nby `cv_group`, for the probes and the aggregations that learn from the labels.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "half_0",
+                  "description" : "The half (0 or 1) of each sample in repeat 0 of the splits into halves, and\nlikewise `half_<r>` for each of the `.uns[\\"split_repeats\\"]` repeats.\n",
+                  "required" : false
                 }
               ],
               "uns" : [
@@ -3085,8 +3133,22 @@ meta = [
                 },
                 {
                   "type" : "string",
-                  "name" : "covariates",
-                  "description" : "Other sample-level variables than the label, such as the grade of a tumor, for\n`knn_covariates_halves`. Each is a column of `.obs`, with numbers for a\ncontinuous variable and categories otherwise; missing values are NA. Absent if\nthere are none.\n",
+                  "name" : "outcomes",
+                  "description" : "Other sample-level variables than the label, such as the grade of a tumor, each a\ncolumn of `.obs` with the value of each sample (missing values are NA): numbers\nfor a continuous variable, ordered categories for an ordinal one, categories\notherwise. A survival outcome `<name>` is two columns, `<name>_time` (the\nfollow-up) and `<name>_event` (1 for an event, 0 if censored). Absent if there\nare none.\n",
+                  "multiple" : true,
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "outcome_types",
+                  "description" : "The type of each outcome, in the order of `.uns[\\"outcomes\\"]`: `binary`,\n`nominal`, `ordinal`, `continuous` or `survival`.\n",
+                  "multiple" : true,
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "survival_clinical",
+                  "description" : "The columns of `.obs` with the clinical variables of the clinical-only survival\nmodel of `probe_survival`. Absent if there are none.\n",
                   "multiple" : true,
                   "required" : false
                 },
@@ -3094,6 +3156,54 @@ meta = [
                   "type" : "integer",
                   "name" : "split_repeats",
                   "description" : "Number of times the donors were split into two halves, stratified by label:\n`.obs[\\"half_<r>\\"]` (0 or 1) is the half of each sample in repeat r. Each half is\nheld out once per repeat, for the `_halves` metrics and the aggregations that\nlearn from the labels.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "boolean",
+                  "name" : "paired",
+                  "description" : "Whether the samples are paired (`.obs[\\"pair_id\\"]` and `.obs[\\"pair_role\\"]`).",
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "cv_folds_summary",
+                  "description" : "A mapping of each fold of each repeat (`repeat_<r>_fold_<f>`) to its number of samples\nand its number of samples of each label.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "double",
+                  "name" : "cv_repeat_ari",
+                  "description" : "A mapping of each pair of repeats (`<a>_<b>`) to the adjusted Rand index of their fold\nassignments: near 1, the repeats are nearly the same folds.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "outcome_rare_values",
+                  "description" : "A mapping of each outcome to the number of donors whose value was set to missing (a\nbinary or nominal value of fewer than 20 donors) or merged into an adjacent level (an\nordinal level of fewer than 20 donors).\n",
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "cv_repeats",
+                  "description" : "Number of repeats of the cross-validation: `.obs[\\"cv_<r>\\"]` is the fold of each\nsample in repeat r.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "cv_folds",
+                  "description" : "Number of folds of the cross-validation, 5 unless there are fewer groups.",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "cv_grouping",
+                  "description" : "What the cross-validation folds keep together, `study` or `donor`.",
+                  "required" : false
+                },
+                {
+                  "type" : "boolean",
+                  "name" : "applicability",
+                  "description" : "A mapping of the thresholds of `process_dataset` to whether the dataset passes\nthem: `label_halves` (20 donors of each label), `label_within_study` (3 studies\nwith every label and 4 donors), `label_probe` (10 donors of each label in every\ntraining fold) and `outcome_<name>` for each outcome (20 donors with a value, of\neach value for a categorical one, and 50 events for survival). A metric for which\nthe dataset fails its threshold exits with code 99 (not applicable).\n",
                   "required" : false
                 },
                 {
@@ -3170,7 +3280,7 @@ meta = [
                 {
                   "type" : "double",
                   "name" : "X_emb",
-                  "description" : "The representation of each sample. The rows are the samples, named as in\n`.obs[\\"sample_id\\"]` of the dataset.\n\nAn aggregation that learns from the labels, such as AB-MIL, has one\nrepresentation per split of the solution instead, of the held-out half only, in\n`.uns[\\"splits\\"]`: for each split, `held_out` (the held-out samples),\n`embedding` (their representations, in that order) and `predictions` (the\nlabels it predicts for them). The metrics use those.\n",
+                  "description" : "The representation of each sample. The rows are the samples, named as in\n`.obs[\\"sample_id\\"]` of the dataset.\n\nAn aggregation that learns from the labels, such as AB-MIL, has no\nrepresentation of the samples it was trained on, so its outputs per split are in\n`.uns[\\"splits\\"]` (for each split into halves: `held_out`, the held-out samples,\n`embedding`, their representations in that order, and `predictions`, their\npredicted labels) and `.uns[\\"cv_splits\\"]` (for each fold `cv_<r>_<f>` of the\ncross-validation: `held_out` and `probabilities`, of each label in the order of\n`.uns[\\"labels\\"]`). The metrics use those.\n",
                   "required" : true
                 }
               ],
@@ -3198,6 +3308,26 @@ meta = [
                   "name" : "aggregation_id",
                   "description" : "A unique identifier for the aggregation",
                   "required" : true
+                },
+                {
+                  "type" : "string",
+                  "name" : "representation_kind",
+                  "description" : "`features` (the default if absent), or `coordinates` for a representation whose\nscale carries the distances between samples, such as multidimensional scaling or\nfactors: the metrics then only center it, without z-scoring each dimension.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "feature_block_names",
+                  "description" : "Blocks of features that the metrics weigh equally, each as one feature, e.g. one\nper cell type and one for the proportions in `cell_type_mean_proportions`: the\nname of each block, with its first column in `feature_block_starts` and the column\nafter its last in `feature_block_ends` (integers). Absent if there are none.\n",
+                  "multiple" : true,
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "labels",
+                  "description" : "The labels, in the order of the probabilities of `.uns[\\"cv_splits\\"]`, for an aggregation that learns from them.",
+                  "multiple" : true,
+                  "required" : false
                 }
               ]
             }
@@ -3275,7 +3405,7 @@ meta = [
         {
           "type" : "integer",
           "name" : "--n_neighbors",
-          "description" : "Number of nearest samples of other donors that predict a sample.",
+          "description" : "Number of nearest samples whose mean value scores an ordinal or continuous outcome.",
           "default" : [
             5
           ],
@@ -3285,15 +3415,27 @@ meta = [
           "multiple_sep" : ";"
         },
         {
-          "type" : "string",
-          "name" : "--covariates",
-          "description" : "The columns of the solution's `.obs` to predict. By default, those listed in\n`.uns[\\"covariates\\"]` of the solution.\n",
-          "info" : {
-            "test_default" : "label"
-          },
+          "type" : "integer",
+          "name" : "--n_permutations",
+          "description" : "Number of shuffles of each outcome within each label in the null.",
+          "default" : [
+            200
+          ],
           "required" : false,
           "direction" : "input",
-          "multiple" : true,
+          "multiple" : false,
+          "multiple_sep" : ";"
+        },
+        {
+          "type" : "integer",
+          "name" : "--seed",
+          "description" : "A seed for the shuffles.",
+          "default" : [
+            0
+          ],
+          "required" : false,
+          "direction" : "input",
+          "multiple" : false,
           "multiple_sep" : ";"
         }
       ]
@@ -3322,6 +3464,11 @@ meta = [
       "is_executable" : true
     },
     {
+      "type" : "python_script",
+      "path" : "/src/utils/test_evaluation.py",
+      "is_executable" : true
+    },
+    {
       "type" : "file",
       "path" : "/resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas",
       "dest" : "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas"
@@ -3330,21 +3477,25 @@ meta = [
   "info" : {
     "supports_supervised" : true,
     "requires_splits" : true,
-    "requires_covariates" : true,
+    "requires_outcomes" : [
+      "binary",
+      "nominal",
+      "ordinal",
+      "continuous"
+    ],
     "metrics" : [
       {
         "name" : "knn_covariates_halves",
-        "label" : "kNN covariate prediction (held-out halves)",
-        "summary" : "How well other sample-level variables than the label, such as tumor grade, are predicted from the nearest samples, within held-out halves of the donors.",
-        "description" : "Each covariate of a sample (other sample-level variables than the label, such as\nthe grade of a tumor) is predicted from its nearest samples of other donors: by\ntheir weighted vote for a categorical covariate, scored by the macro F1 score\nrescaled so that 0 is chance (not clipped), and by their mean for a continuous\none, scored by the Spearman correlation with the true values (signed). Samples\nwithout a value are left out, for that covariate only. The score is the mean over\nthe covariates; the score of each is an extra field.\nIt is computed in each held-out half of the solution's splits (the donors split\ninto two halves, stratified by label, `.uns[\\"split_repeats\\"]` times), and\naveraged over the halves; the score of each half and their standard deviation\nare extra fields. For an aggregation that learns from the labels, such as\nAB-MIL, the held-out half is embedded by the model trained on the other half.\n",
+        "label" : "Covariates within the label (held-out halves)",
+        "summary" : "How well the nearest samples of other donors with the same label share the other clinical variables of a sample, within held-out halves of the donors, corrected for chance.",
+        "description" : "For each outcome of the solution other than the label (`.uns[\\"outcomes\\"]`, except\nsurvival), the samples of other donors with the same label and a value are\ncompared with each sample. Comparing within the label keeps an outcome linked to\nthe label, such as the CMS type with the MSI status, from scoring through the\nlabel. By type:\n\n* binary and nominal: the mAP@R of the value among the samples ranked by distance,\n  as in `map_label_halves`, corrected for chance with the mean mAP@R of the values\n  shuffled within each label: (mAP@R - null) / (1 - null);\n* ordinal: the mean level (as integer codes) of the 5 nearest samples, scored by\n  2 C - 1 with the ordinal C-index, minus the mean of the same with the levels\n  shuffled within each label;\n* continuous: the mean value of the 5 nearest samples, scored by the signed\n  Spearman correlation with the value, minus the mean of the same with the values\n  shuffled within each label.\n\nSo 0 is chance for every type. Tied samples count with their expected value over\nall their orders; a sample with fewer than 5 samples of other donors with the same\nlabel and a value is skipped (for mAP@R, one with fewer than 2 of its own value).\nThe score of a half is the mean over the outcomes, and the score the mean over the\nhalves. Outcomes with too few donors (`.uns[\\"applicability\\"]`) are left out.\n\nThe representations of the held-out half are preprocessed as for every metric,\nfitted on that half. It is computed in each held-out half of the solution's splits\nand averaged over the halves; the score of each half and of each outcome, and the\nextras of each, are extra fields. For an aggregation that learns from the labels,\nsuch as AB-MIL, the held-out half is embedded by the model trained on the other\nhalf.\n",
         "references" : {
-          "bibtex" : [
-            "@inproceedings{shitov2025benchmarking,\n  title = {Benchmarking Sample Representations from Single-Cell Data: Metrics for Biologically Meaningful Embeddings},\n  author = {Shitov, Vladimir and Moghareh Dehkordi, Mohammad and Luecken, Malte D},\n  booktitle = {ICLR 2025 Workshops},\n  year = {2025},\n  url = {https://openreview.net/forum?id=IoRv5afWtb}\n}\n"
-          ]
+          "doi" : "10.48550/arXiv.2003.08505"
         },
         "min" : -1,
         "max" : 1,
-        "maximize" : true
+        "maximize" : true,
+        "role" : "diagnostic"
       }
     ],
     "type" : "metric",
@@ -3447,7 +3598,7 @@ meta = [
     "engine" : "docker",
     "output" : "target/nextflow/metrics/knn_covariates_halves",
     "viash_version" : "0.9.7",
-    "git_commit" : "54d01dba852fb2115d8e56a0c4b19cd8c999b861",
+    "git_commit" : "7a1abe58f083bc3930e40fc7fcd90142daac4743",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_foundation_models"
   },
   "package_config" : {
@@ -3464,7 +3615,7 @@ meta = [
           "dest" : "resources_test/common/cxg_mouse_pancreas_atlas/dataset.anndata.zarr"
         },
         {
-          "path" : "lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0002",
+          "path" : "lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0003",
           "dest" : "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas",
           "strip_prefix" : "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/"
         },
@@ -3536,7 +3687,6 @@ cat > "$tempscript" << VIASHMAIN
 import sys
 
 import numpy as np
-import pandas as pd
 
 ## VIASH START
 # The following code has been auto-generated by Viash.
@@ -3545,7 +3695,8 @@ par = {
   'input_aggregated': $( if [ ! -z ${VIASH_PAR_INPUT_AGGREGATED+x} ]; then echo "r'${VIASH_PAR_INPUT_AGGREGATED//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
   'output': $( if [ ! -z ${VIASH_PAR_OUTPUT+x} ]; then echo "r'${VIASH_PAR_OUTPUT//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
   'n_neighbors': $( if [ ! -z ${VIASH_PAR_N_NEIGHBORS+x} ]; then echo "int(r'${VIASH_PAR_N_NEIGHBORS//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi ),
-  'covariates': $( if [ ! -z ${VIASH_PAR_COVARIATES+x} ]; then echo "r'${VIASH_PAR_COVARIATES//\\'/\\'\\"\\'\\"r\\'}'.split(';')"; else echo None; fi )
+  'n_permutations': $( if [ ! -z ${VIASH_PAR_N_PERMUTATIONS+x} ]; then echo "int(r'${VIASH_PAR_N_PERMUTATIONS//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi ),
+  'seed': $( if [ ! -z ${VIASH_PAR_SEED+x} ]; then echo "int(r'${VIASH_PAR_SEED//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi )
 }
 meta = {
   'name': $( if [ ! -z ${VIASH_META_NAME+x} ]; then echo "r'${VIASH_META_NAME//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
@@ -3578,44 +3729,59 @@ import evaluation as ev
 
 print(">> Read input", flush=True)
 solution, aggregated = ev.read_inputs(par)
-covariates = par["covariates"] or list(solution.uns.get("covariates", []))
-if not covariates:
-  # the OpenProblems exit code for a component that does not apply to a dataset
-  print("NON-APPLICABLE ERROR: the solution has no covariates", flush=True)
-  sys.exit(99)
+types = dict(zip(solution.uns.get("outcomes", []), solution.uns.get("outcome_types", [])))
+outcomes = {
+  name: kind for name, kind in types.items()
+  if kind != "survival" and ev.applicable(solution, f"outcome_{name}")
+}
+if not outcomes:
+  ev.not_applicable("the solution has no outcomes other than the label and survival with enough donors")
+print("outcomes:", outcomes, flush=True)
+labels = solution.obs["label"].astype(str).to_numpy()
 donors = ev.donors(solution)
-continuous = {c: pd.api.types.is_numeric_dtype(solution.obs[c]) for c in covariates}
-print("covariates:", {c: "continuous" if v else "categorical" for c, v in continuous.items()}, flush=True)
+rng = np.random.default_rng(par["seed"])
+log = ev.PreprocessingLog()
 
-print(f">> In each held-out half, predict the covariates of each sample from its {par['n_neighbors']} nearest samples of other donors", flush=True)
-per_split, per_covariate = {}, {c: [] for c in covariates}
-for name, held_out, X, _ in ev.halves(solution, aggregated):
-  distances = ev.euclidean_distances(X)
-  scores = []
-  for covariate in covariates:
-    values = solution.obs[covariate].to_numpy()[held_out]
-    # missing values are left out, for this covariate only
-    known = ~pd.isna(values)
-    if continuous[covariate]:
-      y = values[known].astype(float)
-      if known.sum() < 3:
-        continue
-      score = ev.spearman(y, ev.predict_continuous(ev.neighbours(distances[np.ix_(known, known)], par["n_neighbors"], donors[held_out][known]), y))
+
+def values_of(name):
+  """The values of an outcome: as they are for a categorical one, as numbers (ordinal levels
+  as integer codes) otherwise, with NaN where missing."""
+  column = solution.obs[name]
+  if outcomes[name] in ("binary", "nominal"):
+    return column.to_numpy()
+  if outcomes[name] == "ordinal":
+    return np.where(column.cat.codes.to_numpy() >= 0, column.cat.codes.to_numpy(), np.nan)
+  return column.to_numpy(dtype=float)
+
+
+print(">> In each held-out half, compare each sample with the nearest samples of other donors with the same label", flush=True)
+per_split, details = {}, {}
+for name, held_out, X, _, spec in ev.halves(solution, aggregated):
+  distances = ev.preprocessed_distances(X, spec, log)
+  strata = labels[held_out]
+  per_outcome = {}
+  for outcome, kind in outcomes.items():
+    values = values_of(outcome)[held_out]
+    if kind in ("binary", "nominal"):
+      score, extras = ev.map_score(
+        distances, donors[held_out], values, strata=strata, null_strata=strata,
+        k_spare=par["n_neighbors"], rng=rng, n_permutations=par["n_permutations"],
+      )
     else:
-      y = values[known].astype(str)
-      if not ev.measurable(y):
-        continue
-      neighbourhoods = ev.neighbours(distances[np.ix_(known, known)], par["n_neighbors"], donors[held_out][known])
-      score = ev.calibrated_f1(y, ev.predict_categorical(neighbourhoods, y), clip=False)
+      score, extras = ev.neighbour_mean_score(
+        distances, donors[held_out], values, kind, strata=strata, null_strata=strata,
+        k=par["n_neighbors"], rng=rng, n_permutations=par["n_permutations"],
+      )
     if score is not None:
-      scores.append(score)
-      per_covariate[covariate].append(score)
-  per_split[name] = float(np.mean(scores)) if scores else None
+      per_outcome[outcome] = {"score": score, **extras}
+  per_split[name] = ev.mean_or_none([o["score"] for o in per_outcome.values()])
+  details[name] = per_outcome
 
 print(">> Write output", flush=True)
 ev.write_score(
-  par["output"], aggregated, "knn_covariates_halves", per_split,
-  per_covariate={c: float(np.mean(v)) if v else None for c, v in per_covariate.items()},
+  par["output"], aggregated, meta["name"], per_split,
+  per_outcome={o: ev.mean_extras({n: d[o] for n, d in details.items() if o in d}) for o in outcomes},
+  per_split_details=details, preprocessing=log.extras(), supervised=ev.supervised(aggregated),
 )
 VIASHMAIN
 python -B "$tempscript"

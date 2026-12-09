@@ -1,0 +1,529 @@
+name: "direction_coherence"
+namespace: "metrics"
+version: "build_main"
+argument_groups:
+- name: "Arguments"
+  arguments:
+  - type: "file"
+    name: "--input_solution"
+    label: "Solution"
+    summary: "The sample-level labels: one row per sample, which only the metrics\
+      \ and control methods see."
+    info:
+      format:
+        type: "anndata_zarr"
+        obs:
+        - type: "string"
+          name: "label"
+          description: "The sample-level variable to capture, e.g. the grade of a\
+            \ tumor. The rows\nare the samples, named as in `.obs[\"sample_id\"]`\
+            \ of the dataset.\n"
+          required: true
+        - type: "string"
+          name: "donor_id"
+          description: "The donor of each sample. Samples of the same donor are on\
+            \ the same side of\nevery split, and are never each other's neighbours\
+            \ in the metrics.\n"
+          required: false
+        - type: "string"
+          name: "study"
+          description: "The study of each sample. The within-study label metric only\
+            \ compares samples of\nthe same study.\n"
+          required: false
+        - type: "string"
+          name: "cv_group"
+          description: "The group that the cross-validation folds keep together: the\
+            \ study (studies that\nshare a donor are one group), or the donor if too\
+            \ few studies have every label\n(`.uns[\"cv_grouping\"]`).\n"
+          required: false
+        - type: "string"
+          name: "replicate_group"
+          description: "The group of each sample whose samples of the same label `replicate_rank_halves`\n\
+            expects to be near each other: by default, the donor.\n"
+          required: false
+        - type: "string"
+          name: "replicate_region"
+          description: "The region a sample was taken from, such as the core or the\
+            \ border of a tumor."
+          required: false
+        - type: "string"
+          name: "pair_id"
+          description: "The pair of a sample, such as the donor of a normal and a\
+            \ tumor sample, for the\ndirectional metrics; missing for a sample without\
+            \ a pair.\n"
+          required: false
+        - type: "string"
+          name: "pair_role"
+          description: "The role of a sample in its pair, `reference` (e.g. normal)\
+            \ or `target` (e.g. tumor)."
+          required: false
+        - type: "integer"
+          name: "cv_0"
+          description: "The cross-validation fold of each sample in repeat 0, and\
+            \ likewise `cv_<r>` for\neach of the `.uns[\"cv_repeats\"]` repeats: 5\
+            \ folds stratified by label and grouped\nby `cv_group`, for the probes\
+            \ and the aggregations that learn from the labels.\n"
+          required: false
+        - type: "integer"
+          name: "half_0"
+          description: "The half (0 or 1) of each sample in repeat 0 of the splits\
+            \ into halves, and\nlikewise `half_<r>` for each of the `.uns[\"split_repeats\"\
+            ]` repeats.\n"
+          required: false
+        uns:
+        - type: "string"
+          name: "label_name"
+          description: "What `.obs[\"label\"]` holds: the name of the column of the\
+            \ common dataset it\nwas taken from, or `random_split` for a placeholder\
+            \ label that splits the\nsamples at random into two groups.\n"
+          required: true
+        - type: "string"
+          name: "technical_covariates"
+          description: "The technical variables of the samples that can be measured,\
+            \ such as `assay`,\nfor the batch mixing metric. Each is a column of `.obs`\
+            \ with the value of each\nsample. Absent if there are none.\n"
+          multiple: true
+          required: false
+        - type: "string"
+          name: "outcomes"
+          description: "Other sample-level variables than the label, such as the grade\
+            \ of a tumor, each a\ncolumn of `.obs` with the value of each sample (missing\
+            \ values are NA): numbers\nfor a continuous variable, ordered categories\
+            \ for an ordinal one, categories\notherwise. A survival outcome `<name>`\
+            \ is two columns, `<name>_time` (the\nfollow-up) and `<name>_event` (1\
+            \ for an event, 0 if censored). Absent if there\nare none.\n"
+          multiple: true
+          required: false
+        - type: "string"
+          name: "outcome_types"
+          description: "The type of each outcome, in the order of `.uns[\"outcomes\"\
+            ]`: `binary`,\n`nominal`, `ordinal`, `continuous` or `survival`.\n"
+          multiple: true
+          required: false
+        - type: "string"
+          name: "survival_clinical"
+          description: "The columns of `.obs` with the clinical variables of the clinical-only\
+            \ survival\nmodel of `probe_survival`. Absent if there are none.\n"
+          multiple: true
+          required: false
+        - type: "integer"
+          name: "split_repeats"
+          description: "Number of times the donors were split into two halves, stratified\
+            \ by label:\n`.obs[\"half_<r>\"]` (0 or 1) is the half of each sample\
+            \ in repeat r. Each half is\nheld out once per repeat, for the `_halves`\
+            \ metrics and the aggregations that\nlearn from the labels.\n"
+          required: false
+        - type: "boolean"
+          name: "paired"
+          description: "Whether the samples are paired (`.obs[\"pair_id\"]` and `.obs[\"\
+            pair_role\"]`)."
+          required: false
+        - type: "integer"
+          name: "cv_folds_summary"
+          description: "A mapping of each fold of each repeat (`repeat_<r>_fold_<f>`)\
+            \ to its number of samples\nand its number of samples of each label.\n"
+          required: false
+        - type: "double"
+          name: "cv_repeat_ari"
+          description: "A mapping of each pair of repeats (`<a>_<b>`) to the adjusted\
+            \ Rand index of their fold\nassignments: near 1, the repeats are nearly\
+            \ the same folds.\n"
+          required: false
+        - type: "integer"
+          name: "outcome_rare_values"
+          description: "A mapping of each outcome to the number of donors whose value\
+            \ was set to missing (a\nbinary or nominal value of fewer than 20 donors)\
+            \ or merged into an adjacent level (an\nordinal level of fewer than 20\
+            \ donors).\n"
+          required: false
+        - type: "integer"
+          name: "cv_repeats"
+          description: "Number of repeats of the cross-validation: `.obs[\"cv_<r>\"\
+            ]` is the fold of each\nsample in repeat r.\n"
+          required: false
+        - type: "integer"
+          name: "cv_folds"
+          description: "Number of folds of the cross-validation, 5 unless there are\
+            \ fewer groups."
+          required: false
+        - type: "string"
+          name: "cv_grouping"
+          description: "What the cross-validation folds keep together, `study` or\
+            \ `donor`."
+          required: false
+        - type: "boolean"
+          name: "applicability"
+          description: "A mapping of the thresholds of `process_dataset` to whether\
+            \ the dataset passes\nthem: `label_halves` (20 donors of each label),\
+            \ `label_within_study` (3 studies\nwith every label and 4 donors), `label_probe`\
+            \ (10 donors of each label in every\ntraining fold) and `outcome_<name>`\
+            \ for each outcome (20 donors with a value, of\neach value for a categorical\
+            \ one, and 50 events for survival). A metric for which\nthe dataset fails\
+            \ its threshold exits with code 99 (not applicable).\n"
+          required: false
+        - type: "string"
+          name: "dataset_id"
+          description: "A unique identifier for the dataset"
+          required: true
+        - name: "dataset_name"
+          type: "string"
+          description: "Nicely formatted name."
+          required: true
+        - type: "string"
+          name: "dataset_url"
+          description: "Link to the original source of the dataset."
+          required: false
+        - name: "dataset_reference"
+          type: "string"
+          description: "Bibtex reference of the paper in which the dataset was published."
+          required: false
+          multiple: true
+        - name: "dataset_summary"
+          type: "string"
+          description: "Short description of the dataset."
+          required: true
+        - name: "dataset_description"
+          type: "string"
+          description: "Long description of the dataset."
+          required: true
+        - name: "dataset_organism"
+          type: "string"
+          description: "The organism of the sample in the dataset."
+          required: false
+        - type: "string"
+          name: "normalization_id"
+          description: "Which normalization was used"
+          required: true
+    example:
+    - "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/solution.anndata.zarr"
+    must_exist: true
+    create_parent: true
+    required: true
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "file"
+    name: "--input_aggregated"
+    label: "Sample representation"
+    summary: "One vector per sample, as output by an aggregation of a cell embedding."
+    info:
+      format:
+        type: "anndata_zarr"
+        obsm:
+        - type: "double"
+          name: "X_emb"
+          description: "The representation of each sample. The rows are the samples,\
+            \ named as in\n`.obs[\"sample_id\"]` of the dataset.\n\nAn aggregation\
+            \ that learns from the labels, such as AB-MIL, has no\nrepresentation\
+            \ of the samples it was trained on, so its outputs per split are in\n\
+            `.uns[\"splits\"]` (for each split into halves: `held_out`, the held-out\
+            \ samples,\n`embedding`, their representations in that order, and `predictions`,\
+            \ their\npredicted labels) and `.uns[\"cv_splits\"]` (for each fold `cv_<r>_<f>`\
+            \ of the\ncross-validation: `held_out` and `probabilities`, of each label\
+            \ in the order of\n`.uns[\"labels\"]`). The metrics use those.\n"
+          required: true
+        uns:
+        - type: "string"
+          name: "dataset_id"
+          description: "A unique identifier for the dataset"
+          required: true
+        - type: "string"
+          name: "normalization_id"
+          description: "Which normalization was used"
+          required: true
+        - type: "string"
+          name: "method_id"
+          description: "A unique identifier for the method that embedded the cells"
+          required: true
+        - type: "string"
+          name: "aggregation_id"
+          description: "A unique identifier for the aggregation"
+          required: true
+        - type: "string"
+          name: "representation_kind"
+          description: "`features` (the default if absent), or `coordinates` for a\
+            \ representation whose\nscale carries the distances between samples, such\
+            \ as multidimensional scaling or\nfactors: the metrics then only center\
+            \ it, without z-scoring each dimension.\n"
+          required: false
+        - type: "string"
+          name: "feature_block_names"
+          description: "Blocks of features that the metrics weigh equally, each as\
+            \ one feature, e.g. one\nper cell type and one for the proportions in\
+            \ `cell_type_mean_proportions`: the\nname of each block, with its first\
+            \ column in `feature_block_starts` and the column\nafter its last in `feature_block_ends`\
+            \ (integers). Absent if there are none.\n"
+          multiple: true
+          required: false
+        - type: "string"
+          name: "labels"
+          description: "The labels, in the order of the probabilities of `.uns[\"\
+            cv_splits\"]`, for an aggregation that learns from them."
+          multiple: true
+          required: false
+    example:
+    - "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/aggregated.anndata.zarr"
+    must_exist: true
+    create_parent: true
+    required: true
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "file"
+    name: "--output"
+    label: "Score"
+    summary: "File indicating the score of a metric."
+    info:
+      format:
+        type: "json"
+        keys:
+        - type: "string"
+          name: "dataset_id"
+          description: "A unique identifier for the dataset"
+          required: true
+        - type: "string"
+          name: "normalization_id"
+          description: "Which normalization was used"
+          required: true
+        - type: "string"
+          name: "method_id"
+          description: "A unique identifier for the method"
+          required: true
+        - type: "string"
+          name: "aggregation_id"
+          description: "A unique identifier for the aggregation"
+          required: true
+        - type: "string"
+          name: "metric_ids"
+          description: "One or more unique metric identifiers"
+          multiple: true
+          required: true
+        - type: "double"
+          name: "metric_values"
+          description: "The metric values obtained for the given prediction. Must\
+            \ be of same length as 'metric_ids'."
+          multiple: true
+          required: true
+    example:
+    - "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/score.json"
+    must_exist: true
+    create_parent: true
+    required: true
+    direction: "output"
+    multiple: false
+    multiple_sep: ";"
+  - type: "integer"
+    name: "--n_permutations"
+    description: "Number of shuffles of the labels over the donors in the null."
+    info: null
+    default:
+    - 1000
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "integer"
+    name: "--seed"
+    description: "A seed for the shuffles."
+    info: null
+    default:
+    - 0
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+resources:
+- type: "python_script"
+  path: "script.py"
+  is_executable: true
+- type: "file"
+  path: "evaluation.py"
+test_resources:
+- type: "python_script"
+  path: "run_and_check_output.py"
+  is_executable: true
+- type: "python_script"
+  path: "check_config.py"
+  is_executable: true
+- type: "python_script"
+  path: "test_evaluation.py"
+  is_executable: true
+- type: "file"
+  path: "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas"
+  dest: "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas"
+info:
+  requires_pairs: true
+  metrics:
+  - name: "direction_coherence"
+    label: "Direction coherence"
+    summary: "How much more alike the changes from the reference to the target sample\
+      \ of donors with the same label are than those of donors with different labels."
+    description: "On a dataset of paired samples (`.obs[\"pair_id\"]` and `.obs[\"\
+      pair_role\"]` of the\nsolution), such as a normal (`reference`) and a tumor\
+      \ (`target`) sample of each\ndonor, the change of each donor is Δ = target -\
+      \ reference, after the preprocessing\nof every metric fitted on all paired samples.\
+      \ The score is the mean cosine\nsimilarity of the Δ of two donors with the same\
+      \ label minus that of two donors with\ndifferent labels: above 0 if the change\
+      \ from normal to tumor goes in a direction of\nits own for each label, such\
+      \ as MSI and MSS tumors.\n\nExtra fields: the z-score and the permutation p-value\
+      \ against `--n_permutations`\nshuffles of the labels over the donors; the same\
+      \ for the centered version\n(`centered`), computed on the changes minus the\
+      \ average of the mean change of each\nlabel (recomputed for every shuffle),\
+      \ so that a change from normal to tumor shared by\nall labels does not count;\
+      \ and the fraction of donors whose two samples share the\nstudy and the assay.\
+      \ Not run on aggregations that learn from the labels.\n"
+    references:
+      bibtex:
+      - "@misc{openproblems2026samplerepresentations,\n  title = {Foundation model\
+        \ sample representations: an OpenProblems task},\n  author = {{OpenProblems\
+        \ contributors}},\n  year = {2026},\n  howpublished = {\\url{https://github.com/openproblems-bio/task_spatial_foundation_models}},\n\
+        \  note = {The metric is defined in this task}\n}\n"
+    min: -2
+    max: 2
+    maximize: true
+    role: "diagnostic"
+  type: "metric"
+  type_info:
+    label: "Metric"
+    summary: "A metric of how well sample representations capture the sample labels."
+    description: "A metric that evaluates how well the sample representations made\
+      \ by an\naggregation of a method's cell embedding capture the sample-level labels.\n"
+status: "enabled"
+scope:
+  image: "public"
+  target: "public"
+repositories:
+- type: "github"
+  name: "openproblems"
+  repo: "openproblems-bio/openproblems"
+  tag: "build/main"
+license: "MIT"
+links:
+  repository: "https://github.com/openproblems-bio/task_spatial_foundation_models"
+  docker_registry: "ghcr.io"
+runners:
+- type: "executable"
+  id: "executable"
+  docker_setup_strategy: "ifneedbepullelsecachedbuild"
+- type: "nextflow"
+  id: "nextflow"
+  directives:
+    label:
+    - "lowtime"
+    - "lowmem"
+    - "lowcpu"
+    tag: "$id"
+  auto:
+    simplifyInput: true
+    simplifyOutput: false
+    transcript: false
+    publish: false
+  config:
+    labels:
+      lowmem: "memory = 20.Gb"
+      midmem: "memory = 50.Gb"
+      highmem: "memory = 100.Gb"
+      lowcpu: "cpus = 5"
+      midcpu: "cpus = 15"
+      highcpu: "cpus = 30"
+      lowtime: "time = 1.h"
+      midtime: "time = 4.h"
+      hightime: "time = 8.h"
+      veryhightime: "time = 24.h"
+  debug: false
+  container: "docker"
+engines:
+- type: "docker"
+  id: "docker"
+  image: "openproblems/base_python:1"
+  namespace_separator: "/"
+  setup:
+  - type: "python"
+    user: false
+    packages:
+    - "scikit-learn"
+    upgrade: true
+  - type: "docker"
+    env:
+    - "ANNDATA_AUTO_SHARD_ZARR_V3=1"
+    - "OMP_NUM_THREADS=4"
+    - "OPENBLAS_NUM_THREADS=4"
+    - "MKL_NUM_THREADS=4"
+    - "NUMBA_NUM_THREADS=4"
+  entrypoint: []
+  cmd: null
+build_info:
+  config: "src/metrics/direction_coherence/config.vsh.yaml"
+  runner: "nextflow"
+  engine: "docker"
+  output: "target/nextflow/metrics/direction_coherence"
+  executable: "target/nextflow/metrics/direction_coherence/main.nf"
+  viash_version: "0.9.7"
+  git_commit: "7a1abe58f083bc3930e40fc7fcd90142daac4743"
+  git_remote: "https://github.com/openproblems-bio/task_spatial_foundation_models"
+package_config:
+  name: "task_spatial_foundation_models"
+  version: "build_main"
+  label: "Foundation model sample representations"
+  summary: "Evaluate how well sample-level representations, built by aggregating the\
+    \ cell embeddings of foundation models, capture clinical variables."
+  description: "Single-cell foundation models (scFMs) embed each cell of a dataset.\
+    \ Many clinical\nquestions, however, are asked at the level of a sample or a patient:\
+    \ the grade of a\ntumor, a diagnosis, or survival. Answering them with an scFM\
+    \ requires turning the cell\nembeddings of a sample into one sample-level representation.\n\
+    \nIn this task, each method embeds the cells of a dataset. Each aggregation then\
+    \ turns\nthe cell embeddings of every sample into one vector per sample, for example\
+    \ by\naveraging them. Each metric evaluates how well these sample vectors capture\
+    \ a\nsample-level variable that the methods never see. Every combination of method\
+    \ and\naggregation is evaluated, so that the benchmark tells which foundation\
+    \ models, and\nwhich ways of aggregating their embeddings, give the most informative\
+    \ sample\nrepresentations.\n"
+  info:
+    image: "thumbnail.svg"
+    test_resources:
+    - path: "lamin://openproblems-bio/openproblems-staging/artifact/NcNUHGCs1hm3sYJ70005"
+      dest: "resources_test/common/cxg_mouse_pancreas_atlas/dataset.anndata.zarr"
+    - path: "lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0003"
+      dest: "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas"
+      strip_prefix: "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/"
+    - path: "lamin://openproblems-bio/openproblems-staging/artifact/86dwEfcBOtqwT7jD0002"
+      dest: "resources_test/common/combat/dataset.anndata.zarr"
+    - path: "lamin://openproblems-bio/openproblems-staging/collection/VJpxhx6zo70n04B00000"
+      dest: "resources_test/task_spatial_foundation_models/combat"
+      strip_prefix: "resources_test/task_spatial_foundation_models/combat/"
+  repositories:
+  - type: "github"
+    name: "openproblems"
+    repo: "openproblems-bio/openproblems"
+    tag: "build/main"
+  viash_version: "0.9.7"
+  source: "src"
+  target: "target"
+  config_mods:
+  - ".runners[.type == \"nextflow\"].config.labels := { lowmem : \"memory = 20.Gb\"\
+    , midmem : \"memory = 50.Gb\", highmem : \"memory = 100.Gb\", lowcpu : \"cpus\
+    \ = 5\", midcpu : \"cpus = 15\", highcpu : \"cpus = 30\", lowtime : \"time = 1.h\"\
+    , midtime : \"time = 4.h\", hightime : \"time = 8.h\", veryhightime : \"time =\
+    \ 24.h\" }\n.engines[.type == \"docker\"].setup += { type: \"docker\", env: [\"\
+    ANNDATA_AUTO_SHARD_ZARR_V3=1\", \"OMP_NUM_THREADS=4\", \"OPENBLAS_NUM_THREADS=4\"\
+    , \"MKL_NUM_THREADS=4\", \"NUMBA_NUM_THREADS=4\"] }\n"
+  authors:
+  - name: "TODO"
+    roles:
+    - "author"
+    - "maintainer"
+    info:
+      github: "TODO"
+  keywords:
+  - "single-cell"
+  - "openproblems"
+  - "benchmark"
+  - "foundation models"
+  - "sample representation"
+  - "clinical variables"
+  license: "MIT"
+  organization: "openproblems-bio"
+  links:
+    repository: "https://github.com/openproblems-bio/task_spatial_foundation_models"
+    docker_registry: "ghcr.io"
+    issue_tracker: "https://github.com/openproblems-bio/task_spatial_foundation_models/issues"

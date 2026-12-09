@@ -3179,6 +3179,54 @@ meta = [
                   "name" : "donor_id",
                   "description" : "The donor of each sample. Samples of the same donor are on the same side of\nevery split, and are never each other's neighbours in the metrics.\n",
                   "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "study",
+                  "description" : "The study of each sample. The within-study label metric only compares samples of\nthe same study.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "cv_group",
+                  "description" : "The group that the cross-validation folds keep together: the study (studies that\nshare a donor are one group), or the donor if too few studies have every label\n(`.uns[\\"cv_grouping\\"]`).\n",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "replicate_group",
+                  "description" : "The group of each sample whose samples of the same label `replicate_rank_halves`\nexpects to be near each other: by default, the donor.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "replicate_region",
+                  "description" : "The region a sample was taken from, such as the core or the border of a tumor.",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "pair_id",
+                  "description" : "The pair of a sample, such as the donor of a normal and a tumor sample, for the\ndirectional metrics; missing for a sample without a pair.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "pair_role",
+                  "description" : "The role of a sample in its pair, `reference` (e.g. normal) or `target` (e.g. tumor).",
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "cv_0",
+                  "description" : "The cross-validation fold of each sample in repeat 0, and likewise `cv_<r>` for\neach of the `.uns[\\"cv_repeats\\"]` repeats: 5 folds stratified by label and grouped\nby `cv_group`, for the probes and the aggregations that learn from the labels.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "half_0",
+                  "description" : "The half (0 or 1) of each sample in repeat 0 of the splits into halves, and\nlikewise `half_<r>` for each of the `.uns[\\"split_repeats\\"]` repeats.\n",
+                  "required" : false
                 }
               ],
               "uns" : [
@@ -3197,8 +3245,22 @@ meta = [
                 },
                 {
                   "type" : "string",
-                  "name" : "covariates",
-                  "description" : "Other sample-level variables than the label, such as the grade of a tumor, for\n`knn_covariates_halves`. Each is a column of `.obs`, with numbers for a\ncontinuous variable and categories otherwise; missing values are NA. Absent if\nthere are none.\n",
+                  "name" : "outcomes",
+                  "description" : "Other sample-level variables than the label, such as the grade of a tumor, each a\ncolumn of `.obs` with the value of each sample (missing values are NA): numbers\nfor a continuous variable, ordered categories for an ordinal one, categories\notherwise. A survival outcome `<name>` is two columns, `<name>_time` (the\nfollow-up) and `<name>_event` (1 for an event, 0 if censored). Absent if there\nare none.\n",
+                  "multiple" : true,
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "outcome_types",
+                  "description" : "The type of each outcome, in the order of `.uns[\\"outcomes\\"]`: `binary`,\n`nominal`, `ordinal`, `continuous` or `survival`.\n",
+                  "multiple" : true,
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "survival_clinical",
+                  "description" : "The columns of `.obs` with the clinical variables of the clinical-only survival\nmodel of `probe_survival`. Absent if there are none.\n",
                   "multiple" : true,
                   "required" : false
                 },
@@ -3206,6 +3268,54 @@ meta = [
                   "type" : "integer",
                   "name" : "split_repeats",
                   "description" : "Number of times the donors were split into two halves, stratified by label:\n`.obs[\\"half_<r>\\"]` (0 or 1) is the half of each sample in repeat r. Each half is\nheld out once per repeat, for the `_halves` metrics and the aggregations that\nlearn from the labels.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "boolean",
+                  "name" : "paired",
+                  "description" : "Whether the samples are paired (`.obs[\\"pair_id\\"]` and `.obs[\\"pair_role\\"]`).",
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "cv_folds_summary",
+                  "description" : "A mapping of each fold of each repeat (`repeat_<r>_fold_<f>`) to its number of samples\nand its number of samples of each label.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "double",
+                  "name" : "cv_repeat_ari",
+                  "description" : "A mapping of each pair of repeats (`<a>_<b>`) to the adjusted Rand index of their fold\nassignments: near 1, the repeats are nearly the same folds.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "outcome_rare_values",
+                  "description" : "A mapping of each outcome to the number of donors whose value was set to missing (a\nbinary or nominal value of fewer than 20 donors) or merged into an adjacent level (an\nordinal level of fewer than 20 donors).\n",
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "cv_repeats",
+                  "description" : "Number of repeats of the cross-validation: `.obs[\\"cv_<r>\\"]` is the fold of each\nsample in repeat r.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "cv_folds",
+                  "description" : "Number of folds of the cross-validation, 5 unless there are fewer groups.",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "cv_grouping",
+                  "description" : "What the cross-validation folds keep together, `study` or `donor`.",
+                  "required" : false
+                },
+                {
+                  "type" : "boolean",
+                  "name" : "applicability",
+                  "description" : "A mapping of the thresholds of `process_dataset` to whether the dataset passes\nthem: `label_halves` (20 donors of each label), `label_within_study` (3 studies\nwith every label and 4 donors), `label_probe` (10 donors of each label in every\ntraining fold) and `outcome_<name>` for each outcome (20 donors with a value, of\neach value for a categorical one, and 50 events for survival). A metric for which\nthe dataset fails its threshold exits with code 99 (not applicable).\n",
                   "required" : false
                 },
                 {
@@ -3348,6 +3458,23 @@ meta = [
           "type" : "boolean",
           "name" : "--cell_type_pseudobulk",
           "description" : "Also run every method on the pseudobulk of each cell type in each sample\n(with at least 10 cells), made by `data_processors/pseudobulk`. The\nprofiles of a sample are aggregated by their mean, and by\n`cell_type_mean_proportions`, with the proportions of their cells. The\ncontrols, and methods with `info.pseudobulk: false`, are not run on it.\n",
+          "default" : [
+            true
+          ],
+          "required" : false,
+          "direction" : "input",
+          "multiple" : false,
+          "multiple_sep" : ";"
+        }
+      ]
+    },
+    {
+      "name" : "Consistency",
+      "arguments" : [
+        {
+          "type" : "boolean",
+          "name" : "--consistency",
+          "description" : "Also aggregate perturbed copies of every sample (two halves of its cells, and\nsubsamples of 50, 100 and 200 cells; `data_processors/perturb_samples`), with the\nsamples, for the consistency metrics `split_half_rank_halves` and\n`invariance_cells_halves`. On the cells, a method's embedding is repeated for the\ncopies, so methods do not run again; on the pseudobulk inputs, the methods embed\nthe pseudobulk of the copies. The scores belong to the results of the samples.\n",
           "default" : [
             true
           ],
@@ -3502,6 +3629,12 @@ meta = [
       }
     },
     {
+      "name" : "data_processors/perturb_samples",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
       "name" : "control_methods/no_information",
       "repository" : {
         "type" : "local"
@@ -3515,6 +3648,12 @@ meta = [
     },
     {
       "name" : "control_methods/technical_variables",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
+      "name" : "control_methods/clinical_variables",
       "repository" : {
         "type" : "local"
       }
@@ -3700,6 +3839,12 @@ meta = [
       }
     },
     {
+      "name" : "aggregations/mil_mean",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
       "name" : "aggregations/pulsar",
       "repository" : {
         "type" : "local"
@@ -3712,49 +3857,79 @@ meta = [
       }
     },
     {
-      "name" : "metrics/knn_label",
+      "name" : "metrics/probe_categorical",
       "repository" : {
         "type" : "local"
       }
     },
     {
-      "name" : "metrics/knn_batch",
+      "name" : "metrics/probe_ordinal",
       "repository" : {
         "type" : "local"
       }
     },
     {
-      "name" : "metrics/balanced_accuracy_halves",
+      "name" : "metrics/probe_continuous",
       "repository" : {
         "type" : "local"
       }
     },
     {
-      "name" : "metrics/knn_label_halves",
+      "name" : "metrics/probe_survival",
       "repository" : {
         "type" : "local"
       }
     },
     {
-      "name" : "metrics/knn_batch_halves",
+      "name" : "metrics/map_label_within_study_halves",
       "repository" : {
         "type" : "local"
       }
     },
     {
-      "name" : "metrics/knn_batch_excess",
+      "name" : "metrics/map_label_halves",
       "repository" : {
         "type" : "local"
       }
     },
     {
-      "name" : "metrics/knn_batch_excess_halves",
+      "name" : "metrics/map_batch_excess_halves",
       "repository" : {
         "type" : "local"
       }
     },
     {
       "name" : "metrics/knn_covariates_halves",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
+      "name" : "metrics/replicate_rank_halves",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
+      "name" : "metrics/direction_coherence",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
+      "name" : "metrics/direction_probe",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
+      "name" : "metrics/split_half_rank_halves",
+      "repository" : {
+        "type" : "local"
+      }
+    },
+    {
+      "name" : "metrics/invariance_cells_halves",
       "repository" : {
         "type" : "local"
       }
@@ -3816,7 +3991,7 @@ meta = [
     "engine" : "native",
     "output" : "target/nextflow/workflows/run_benchmark",
     "viash_version" : "0.9.7",
-    "git_commit" : "54d01dba852fb2115d8e56a0c4b19cd8c999b861",
+    "git_commit" : "7a1abe58f083bc3930e40fc7fcd90142daac4743",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_foundation_models"
   },
   "package_config" : {
@@ -3833,7 +4008,7 @@ meta = [
           "dest" : "resources_test/common/cxg_mouse_pancreas_atlas/dataset.anndata.zarr"
         },
         {
-          "path" : "lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0002",
+          "path" : "lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0003",
           "dest" : "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas",
           "strip_prefix" : "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/"
         },
@@ -3898,9 +4073,11 @@ meta["root_dir"] = getRootDir()
 include { extract_uns_metadata } from "${meta.root_dir}/dependencies/github/openproblems-bio/openproblems/build/main/nextflow/utils/extract_uns_metadata/main.nf"
 include { process_task_results } from "${meta.root_dir}/dependencies/github/openproblems-bio/openproblems/build/main/nextflow/reporting/process_task_results/main.nf"
 include { pseudobulk } from "${meta.resources_dir}/../../../nextflow/data_processors/pseudobulk/main.nf"
+include { perturb_samples } from "${meta.resources_dir}/../../../nextflow/data_processors/perturb_samples/main.nf"
 include { no_information } from "${meta.resources_dir}/../../../nextflow/control_methods/no_information/main.nf"
 include { true_label_embedding } from "${meta.resources_dir}/../../../nextflow/control_methods/true_label_embedding/main.nf"
 include { technical_variables } from "${meta.resources_dir}/../../../nextflow/control_methods/technical_variables/main.nf"
+include { clinical_variables } from "${meta.resources_dir}/../../../nextflow/control_methods/clinical_variables/main.nf"
 include { pca } from "${meta.resources_dir}/../../../nextflow/methods/pca/main.nf"
 include { cell_type_proportions } from "${meta.resources_dir}/../../../nextflow/methods/cell_type_proportions/main.nf"
 include { hvg_expression } from "${meta.resources_dir}/../../../nextflow/methods/hvg_expression/main.nf"
@@ -3931,16 +4108,22 @@ include { cell_type_mean_proportions } from "${meta.resources_dir}/../../../next
 include { gloscope } from "${meta.resources_dir}/../../../nextflow/aggregations/gloscope/main.nf"
 include { mofa } from "${meta.resources_dir}/../../../nextflow/aggregations/mofa/main.nf"
 include { abmil } from "${meta.resources_dir}/../../../nextflow/aggregations/abmil/main.nf"
+include { mil_mean } from "${meta.resources_dir}/../../../nextflow/aggregations/mil_mean/main.nf"
 include { pulsar } from "${meta.resources_dir}/../../../nextflow/aggregations/pulsar/main.nf"
 include { balanced_accuracy } from "${meta.resources_dir}/../../../nextflow/metrics/balanced_accuracy/main.nf"
-include { knn_label } from "${meta.resources_dir}/../../../nextflow/metrics/knn_label/main.nf"
-include { knn_batch } from "${meta.resources_dir}/../../../nextflow/metrics/knn_batch/main.nf"
-include { balanced_accuracy_halves } from "${meta.resources_dir}/../../../nextflow/metrics/balanced_accuracy_halves/main.nf"
-include { knn_label_halves } from "${meta.resources_dir}/../../../nextflow/metrics/knn_label_halves/main.nf"
-include { knn_batch_halves } from "${meta.resources_dir}/../../../nextflow/metrics/knn_batch_halves/main.nf"
-include { knn_batch_excess } from "${meta.resources_dir}/../../../nextflow/metrics/knn_batch_excess/main.nf"
-include { knn_batch_excess_halves } from "${meta.resources_dir}/../../../nextflow/metrics/knn_batch_excess_halves/main.nf"
+include { probe_categorical } from "${meta.resources_dir}/../../../nextflow/metrics/probe_categorical/main.nf"
+include { probe_ordinal } from "${meta.resources_dir}/../../../nextflow/metrics/probe_ordinal/main.nf"
+include { probe_continuous } from "${meta.resources_dir}/../../../nextflow/metrics/probe_continuous/main.nf"
+include { probe_survival } from "${meta.resources_dir}/../../../nextflow/metrics/probe_survival/main.nf"
+include { map_label_within_study_halves } from "${meta.resources_dir}/../../../nextflow/metrics/map_label_within_study_halves/main.nf"
+include { map_label_halves } from "${meta.resources_dir}/../../../nextflow/metrics/map_label_halves/main.nf"
+include { map_batch_excess_halves } from "${meta.resources_dir}/../../../nextflow/metrics/map_batch_excess_halves/main.nf"
 include { knn_covariates_halves } from "${meta.resources_dir}/../../../nextflow/metrics/knn_covariates_halves/main.nf"
+include { replicate_rank_halves } from "${meta.resources_dir}/../../../nextflow/metrics/replicate_rank_halves/main.nf"
+include { direction_coherence } from "${meta.resources_dir}/../../../nextflow/metrics/direction_coherence/main.nf"
+include { direction_probe } from "${meta.resources_dir}/../../../nextflow/metrics/direction_probe/main.nf"
+include { split_half_rank_halves } from "${meta.resources_dir}/../../../nextflow/metrics/split_half_rank_halves/main.nf"
+include { invariance_cells_halves } from "${meta.resources_dir}/../../../nextflow/metrics/invariance_cells_halves/main.nf"
 
 // inner workflow
 // user-provided Nextflow code
@@ -3958,6 +4141,7 @@ methods = [
   no_information,
   true_label_embedding,
   technical_variables,
+  clinical_variables,
   pca,
   cell_type_proportions,
   hvg_expression,
@@ -3999,21 +4183,30 @@ aggregations = [
   gloscope,
   mofa,
   abmil,
+  mil_mean,
   // only applies to the uce method
   pulsar
 ]
 
-// construct list of metrics
+// construct list of metrics. the probes are scored on the cross-validation folds of the
+// solution, and the scores of ranks and neighbours on its held-out halves
 metrics = [
   balanced_accuracy,
-  balanced_accuracy_halves,
-  knn_label,
-  knn_label_halves,
-  knn_batch,
-  knn_batch_halves,
-  knn_batch_excess,
-  knn_batch_excess_halves,
-  knn_covariates_halves
+  probe_categorical,
+  probe_ordinal,
+  probe_continuous,
+  probe_survival,
+  map_label_within_study_halves,
+  map_label_halves,
+  map_batch_excess_halves,
+  knn_covariates_halves,
+  replicate_rank_halves,
+  // on datasets of paired samples only
+  direction_coherence,
+  direction_probe,
+  // on the samples and their perturbed copies only
+  split_half_rank_halves,
+  invariance_cells_halves
 ]
 
 // the file names of the outputs that can be stored with --store_steps
@@ -4064,6 +4257,9 @@ input_aggregations = [
 aggregation_filter = { id, state, comp ->
   // on a pseudobulk input, only some aggregations make sense: see input_aggregations
   def input_check = state.input_type == "cells" || comp.config.name in input_aggregations[state.input_type]
+  // the perturbed copies of the samples are only for the consistency metrics, which
+  // aggregations that learn from the labels do not support yet
+  def perturbed_check = !state.perturbed || !comp.config.info.supervised
   // a method can list the aggregations that make sense for its embedding, in
   // `info.aggregations`
   def method_check = !state.method_aggregations || comp.config.name in state.method_aggregations
@@ -4082,21 +4278,29 @@ aggregation_filter = { id, state, comp ->
     "aggregations_exclude"
   )
 
-  input_check && method_check && capability_check && combination_check && allowed
+  input_check && perturbed_check && method_check && capability_check && combination_check && allowed
 }
 
 // which metrics are run on a sample representation: the ones the user asked for, and
 // only on datasets with what they need (`info.requires_*`): the halves of the samples,
-// technical variables that can be measured, or covariates. an aggregation that learns
-// from the labels (`info.supervised`), such as AB-MIL, only has representations of
-// held-out halves, which only some metrics use (`info.supports_supervised`)
+// their cross-validation folds, technical variables that can be measured, or outcomes
+// of one of the types listed. an aggregation that learns from the labels
+// (`info.supervised`), such as AB-MIL, only has held-out representations and
+// predictions, which only some metrics use (`info.supports_supervised`). a metric for
+// which the dataset has too few donors exits with code 99 (not applicable)
 metric_filter = { id, state, comp ->
   def info = comp.config.info
+  def outcome_types = state.dataset_uns.outcome_types ?: []
   def requirements_check =
     (!info.requires_splits || state.dataset_uns.split_repeats) &&
+    (!info.requires_cv || state.dataset_uns.cv_repeats) &&
     (!info.requires_technical_covariates || state.dataset_uns.technical_covariates) &&
-    (!info.requires_covariates || state.dataset_uns.covariates)
+    (!info.requires_outcomes || info.requires_outcomes.any{ it in outcome_types }) &&
+    (!info.requires_pairs || state.dataset_uns.paired)
   def supervised_check = !state.aggregation_supervised || info.supports_supervised
+  // the consistency metrics (`info.requires_perturbed`) only run on the samples with
+  // their perturbed copies, and the other metrics only on the samples
+  def perturbed_check = (info.requires_perturbed ?: false) == (state.perturbed ?: false)
   def allowed = checkItemAllowed(
     comp.config.name,
     state.metrics_include,
@@ -4105,16 +4309,17 @@ metric_filter = { id, state, comp ->
     "metrics_exclude"
   )
 
-  requirements_check && supervised_check && allowed
+  requirements_check && supervised_check && perturbed_check && allowed
 }
 
 // the id of a run is the chain of steps that led to it:
-// <dataset_id>/<method_id>/<paramset_name>[/<input>]/<aggregation_id>/<metric_id>,
+// <dataset_id>/<method_id>/<paramset_name>[/<input>][/perturbed]/<aggregation_id>/<metric_id>,
 // where <input> is `pseudobulk` or `cell_type_pseudobulk` if the method did not
-// embed the cells
+// embed the cells, and `perturbed` marks the samples with their perturbed copies
 method_run_id = { id, state, comp ->
   id + "/" + comp.config.name + "/" + (state.paramset_name ?: "default") +
-    (state.input_type == "cells" ? "" : "/" + state.input_type)
+    (state.input_type == "cells" ? "" : "/" + state.input_type) +
+    (state.perturbed ? "/perturbed" : "")
 }
 aggregation_run_id = { id, state, comp ->
   id + "/" + comp.config.name
@@ -4172,8 +4377,9 @@ def attemptedRuns(ch, String step, List components, Closure filter, Closure run_
         def aggregation_id = step == "aggregation" ? comp.config.name : state.aggregation_id
         def run = [
           run_id: new_id,
-          // the run of which this run used the output
-          parent_run_id: step == "metric" ? id : null,
+          // the run of which this run used the output; for the samples with their
+          // perturbed copies, the result of the samples
+          parent_run_id: step == "metric" ? (state.result_run_id ?: id) : null,
           // the run of the method whose cell embedding this run used
           method_run_id: step == "aggregation" ? id : state.method_run_id,
           step: step,
@@ -4263,6 +4469,28 @@ workflow run_wf {
       toState: [cell_type_pseudobulk_dataset: "output"]
     )
 
+    // the samples with perturbed copies of them (halves and subsamples of their cells),
+    // for the consistency metrics, and the pseudobulk of those. on the cells, a method's
+    // embedding is repeated for the copies below, so that it never runs again for them
+    | perturb_samples.run(
+      key: "perturb_dataset",
+      runIf: { id, state -> state.consistency },
+      fromState: [input: "input_dataset"],
+      toState: [perturbed_dataset: "output"]
+    )
+    | pseudobulk.run(
+      key: "pseudobulk_perturbed",
+      runIf: { id, state -> state.consistency && state.pseudobulk },
+      fromState: [input: "perturbed_dataset"],
+      toState: [pseudobulk_perturbed_dataset: "output"]
+    )
+    | pseudobulk.run(
+      key: "pseudobulk_by_cell_type_perturbed",
+      runIf: { id, state -> state.consistency && state.cell_type_pseudobulk },
+      fromState: { id, state -> [input: state.perturbed_dataset, by_cell_type: true] },
+      toState: [cell_type_pseudobulk_perturbed_dataset: "output"]
+    )
+
     // expand the channel so parameterised methods run once per paramset.
     // the paramsets are read from the --paramsets file if provided, and
     // default to the method components' info.variants.
@@ -4282,6 +4510,14 @@ workflow run_wf {
       }
       if (state.cell_type_pseudobulk_dataset) {
         inputs << [input_type: "cell_type_pseudobulk", method_input: state.cell_type_pseudobulk_dataset]
+      }
+      // the pseudobulk of the perturbed copies, embedded by the methods (cheap: one
+      // profile per copy, or per cell type in each copy)
+      if (state.pseudobulk_perturbed_dataset) {
+        inputs << [input_type: "pseudobulk", perturbed: true, method_input: state.pseudobulk_perturbed_dataset]
+      }
+      if (state.cell_type_pseudobulk_perturbed_dataset) {
+        inputs << [input_type: "cell_type_pseudobulk", perturbed: true, method_input: state.cell_type_pseudobulk_perturbed_dataset]
       }
       inputs.collect{ input -> [id, state + input] }
     }
@@ -4318,7 +4554,20 @@ workflow run_wf {
       }
     )
 
+  // the cell embedding of each method repeated for the perturbed copies of the samples
+  perturbed_method_ch = method_ch
+    | filter{ id, state -> state.input_type == "cells" && !state.perturbed && state.perturbed_dataset }
+    | map{ id, state -> [id + "/perturbed", state + [perturbed: true]] }
+    | perturb_samples.run(
+      key: "perturb_embedding",
+      fromState: { id, state -> [input: state.perturbed_dataset, input_embedding: state.method_output] },
+      toState: { id, output, state ->
+        state + [method_input: state.perturbed_dataset, method_output: output.output_embedding]
+      }
+    )
+
   aggregation_ch = method_ch
+    | mix(perturbed_method_ch)
 
     // run all aggregations on the cell embedding of each method: each makes one
     // vector per sample
@@ -4344,6 +4593,8 @@ workflow run_wf {
           aggregation_id: comp.config.name,
           aggregation_supervised: comp.config.info.supervised ?: false,
           aggregation_run_id: id,
+          // the result the scores belong to: for the perturbed copies, that of the samples
+          result_run_id: id.replace("/perturbed", ""),
           aggregation_output: output.output
         ]
       }
@@ -4379,7 +4630,7 @@ workflow run_wf {
         paramset: resultParamset(state.paramset, state.aggregation_id, state.input_type, state.method_aggregations),
         metric_component: state.metric_id,
         metric_run_id: id,
-        run_ids: [state.aggregation_run_id]
+        run_ids: [state.result_run_id]
       ]
       [id, state + [score_uns: score_uns]]
     }
@@ -4395,6 +4646,8 @@ workflow run_wf {
   // the method runs that will be attempted, known before they run, so that the
   // aggregation runs of a method that fails are attempted, and so recorded as failed
   planned_method_ch = paramset_ch
+    // the perturbed copies are not results of their own
+    | filter{ id, state -> !state.perturbed }
     | flatMap{ id, state ->
       methods
         .findAll{ comp -> method_filter(id, state, comp) }
@@ -4414,7 +4667,7 @@ workflow run_wf {
       ["output", [attempted_runs: states.collect{it.run}]]
     }
 
-  finished_ch = finishedRuns(aggregation_ch, "aggregation")
+  finished_ch = finishedRuns(aggregation_ch | filter{ id, state -> !state.perturbed }, "aggregation")
     | mix(finishedRuns(scored_ch, "metric"))
 
   // the cell embeddings, if --store_steps includes method. the runs of the

@@ -3219,7 +3219,7 @@ meta = [
                 {
                   "type" : "double",
                   "name" : "X_emb",
-                  "description" : "The representation of each sample. The rows are the samples, named as in\n`.obs[\\"sample_id\\"]` of the dataset.\n\nAn aggregation that learns from the labels, such as AB-MIL, has one\nrepresentation per split of the solution instead, of the held-out half only, in\n`.uns[\\"splits\\"]`: for each split, `held_out` (the held-out samples),\n`embedding` (their representations, in that order) and `predictions` (the\nlabels it predicts for them). The metrics use those.\n",
+                  "description" : "The representation of each sample. The rows are the samples, named as in\n`.obs[\\"sample_id\\"]` of the dataset.\n\nAn aggregation that learns from the labels, such as AB-MIL, has no\nrepresentation of the samples it was trained on, so its outputs per split are in\n`.uns[\\"splits\\"]` (for each split into halves: `held_out`, the held-out samples,\n`embedding`, their representations in that order, and `predictions`, their\npredicted labels) and `.uns[\\"cv_splits\\"]` (for each fold `cv_<r>_<f>` of the\ncross-validation: `held_out` and `probabilities`, of each label in the order of\n`.uns[\\"labels\\"]`). The metrics use those.\n",
                   "required" : true
                 }
               ],
@@ -3247,6 +3247,26 @@ meta = [
                   "name" : "aggregation_id",
                   "description" : "A unique identifier for the aggregation",
                   "required" : true
+                },
+                {
+                  "type" : "string",
+                  "name" : "representation_kind",
+                  "description" : "`features` (the default if absent), or `coordinates` for a representation whose\nscale carries the distances between samples, such as multidimensional scaling or\nfactors: the metrics then only center it, without z-scoring each dimension.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "feature_block_names",
+                  "description" : "Blocks of features that the metrics weigh equally, each as one feature, e.g. one\nper cell type and one for the proportions in `cell_type_mean_proportions`: the\nname of each block, with its first column in `feature_block_starts` and the column\nafter its last in `feature_block_ends` (integers). Absent if there are none.\n",
+                  "multiple" : true,
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "labels",
+                  "description" : "The labels, in the order of the probabilities of `.uns[\\"cv_splits\\"]`, for an aggregation that learns from them.",
+                  "multiple" : true,
+                  "required" : false
                 }
               ]
             }
@@ -3281,6 +3301,54 @@ meta = [
                   "name" : "donor_id",
                   "description" : "The donor of each sample. Samples of the same donor are on the same side of\nevery split, and are never each other's neighbours in the metrics.\n",
                   "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "study",
+                  "description" : "The study of each sample. The within-study label metric only compares samples of\nthe same study.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "cv_group",
+                  "description" : "The group that the cross-validation folds keep together: the study (studies that\nshare a donor are one group), or the donor if too few studies have every label\n(`.uns[\\"cv_grouping\\"]`).\n",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "replicate_group",
+                  "description" : "The group of each sample whose samples of the same label `replicate_rank_halves`\nexpects to be near each other: by default, the donor.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "replicate_region",
+                  "description" : "The region a sample was taken from, such as the core or the border of a tumor.",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "pair_id",
+                  "description" : "The pair of a sample, such as the donor of a normal and a tumor sample, for the\ndirectional metrics; missing for a sample without a pair.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "pair_role",
+                  "description" : "The role of a sample in its pair, `reference` (e.g. normal) or `target` (e.g. tumor).",
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "cv_0",
+                  "description" : "The cross-validation fold of each sample in repeat 0, and likewise `cv_<r>` for\neach of the `.uns[\\"cv_repeats\\"]` repeats: 5 folds stratified by label and grouped\nby `cv_group`, for the probes and the aggregations that learn from the labels.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "half_0",
+                  "description" : "The half (0 or 1) of each sample in repeat 0 of the splits into halves, and\nlikewise `half_<r>` for each of the `.uns[\\"split_repeats\\"]` repeats.\n",
+                  "required" : false
                 }
               ],
               "uns" : [
@@ -3299,8 +3367,22 @@ meta = [
                 },
                 {
                   "type" : "string",
-                  "name" : "covariates",
-                  "description" : "Other sample-level variables than the label, such as the grade of a tumor, for\n`knn_covariates_halves`. Each is a column of `.obs`, with numbers for a\ncontinuous variable and categories otherwise; missing values are NA. Absent if\nthere are none.\n",
+                  "name" : "outcomes",
+                  "description" : "Other sample-level variables than the label, such as the grade of a tumor, each a\ncolumn of `.obs` with the value of each sample (missing values are NA): numbers\nfor a continuous variable, ordered categories for an ordinal one, categories\notherwise. A survival outcome `<name>` is two columns, `<name>_time` (the\nfollow-up) and `<name>_event` (1 for an event, 0 if censored). Absent if there\nare none.\n",
+                  "multiple" : true,
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "outcome_types",
+                  "description" : "The type of each outcome, in the order of `.uns[\\"outcomes\\"]`: `binary`,\n`nominal`, `ordinal`, `continuous` or `survival`.\n",
+                  "multiple" : true,
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "survival_clinical",
+                  "description" : "The columns of `.obs` with the clinical variables of the clinical-only survival\nmodel of `probe_survival`. Absent if there are none.\n",
                   "multiple" : true,
                   "required" : false
                 },
@@ -3308,6 +3390,54 @@ meta = [
                   "type" : "integer",
                   "name" : "split_repeats",
                   "description" : "Number of times the donors were split into two halves, stratified by label:\n`.obs[\\"half_<r>\\"]` (0 or 1) is the half of each sample in repeat r. Each half is\nheld out once per repeat, for the `_halves` metrics and the aggregations that\nlearn from the labels.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "boolean",
+                  "name" : "paired",
+                  "description" : "Whether the samples are paired (`.obs[\\"pair_id\\"]` and `.obs[\\"pair_role\\"]`).",
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "cv_folds_summary",
+                  "description" : "A mapping of each fold of each repeat (`repeat_<r>_fold_<f>`) to its number of samples\nand its number of samples of each label.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "double",
+                  "name" : "cv_repeat_ari",
+                  "description" : "A mapping of each pair of repeats (`<a>_<b>`) to the adjusted Rand index of their fold\nassignments: near 1, the repeats are nearly the same folds.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "outcome_rare_values",
+                  "description" : "A mapping of each outcome to the number of donors whose value was set to missing (a\nbinary or nominal value of fewer than 20 donors) or merged into an adjacent level (an\nordinal level of fewer than 20 donors).\n",
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "cv_repeats",
+                  "description" : "Number of repeats of the cross-validation: `.obs[\\"cv_<r>\\"]` is the fold of each\nsample in repeat r.\n",
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "cv_folds",
+                  "description" : "Number of folds of the cross-validation, 5 unless there are fewer groups.",
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "cv_grouping",
+                  "description" : "What the cross-validation folds keep together, `study` or `donor`.",
+                  "required" : false
+                },
+                {
+                  "type" : "boolean",
+                  "name" : "applicability",
+                  "description" : "A mapping of the thresholds of `process_dataset` to whether the dataset passes\nthem: `label_halves` (20 donors of each label), `label_within_study` (3 studies\nwith every label and 4 donors), `label_probe` (10 donors of each label in every\ntraining fold) and `outcome_<name>` for each outcome (20 donors with a value, of\neach value for a categorical one, and 50 events for survival). A metric for which\nthe dataset fails its threshold exits with code 99 (not applicable).\n",
                   "required" : false
                 },
                 {
@@ -3374,10 +3504,34 @@ meta = [
         },
         {
           "type" : "integer",
-          "name" : "--epochs",
-          "description" : "Number of passes over the training samples.",
+          "name" : "--max_epochs",
+          "description" : "The maximum number of passes over the training samples.",
           "default" : [
-            50
+            100
+          ],
+          "required" : false,
+          "direction" : "input",
+          "multiple" : false,
+          "multiple_sep" : ";"
+        },
+        {
+          "type" : "integer",
+          "name" : "--patience",
+          "description" : "Training stops after this many epochs without a lower loss on the validation donors,\nand keeps the weights with the lowest.\n",
+          "default" : [
+            10
+          ],
+          "required" : false,
+          "direction" : "input",
+          "multiple" : false,
+          "multiple_sep" : ";"
+        },
+        {
+          "type" : "double",
+          "name" : "--validation_fraction",
+          "description" : "The fraction of the training donors (grouped by donor, stratified by label) whose\nloss decides when training stops.\n",
+          "default" : [
+            0.2
           ],
           "required" : false,
           "direction" : "input",
@@ -3435,7 +3589,7 @@ meta = [
         {
           "type" : "integer",
           "name" : "--seed",
-          "description" : "A seed for the splits, the cells drawn and the initial weights.",
+          "description" : "A seed for the validation donors, the cells drawn and the initial weights.",
           "default" : [
             0
           ],
@@ -3452,11 +3606,15 @@ meta = [
       "type" : "python_script",
       "path" : "script.py",
       "is_executable" : true
+    },
+    {
+      "type" : "file",
+      "path" : "/src/utils/mil.py"
     }
   ],
   "label" : "AB-MIL",
-  "summary" : "Attention-based multiple instance learning: the cells of a sample pooled with an attention learned from the labels, of held-out halves of the donors.",
-  "description" : "Attention-based multiple instance learning (AB-MIL) treats each sample as a bag of\ncell embeddings. A network weighs each cell with a learned, gated attention, sums\nthe weighted embeddings into one vector per sample, and predicts the label of the\nsample from it, all trained together on the labels.\n\nUnlike the other aggregations, it learns from the labels. So for each split of the\nsolution (the donors split into two halves, stratified by label, repeated\n`.uns[\\"split_repeats\\"]` times), a model is trained on one half and embeds the other,\nheld-out half, whose labels it has not seen. For each split, the output keeps the\nheld-out samples, their embeddings and the labels the model predicts for them, in\n`.uns[\\"splits\\"]`. The metrics are computed within each held-out half from these, and\n`balanced_accuracy_halves` scores the predictions. As the format needs one\nrepresentation per sample, `.obsm[\\"X_emb\\"]` is the mean predicted probability of each\nlabel over the splits in which the sample was held out; no metric uses it.\n\nEach embedding dimension is standardized with the cells of the training half. At\nmost `--max_cells` random cells of a sample are used in each training step, and the\nloss weighs the labels equally.\n",
+  "summary" : "Attention-based multiple instance learning: the cells of a sample pooled with an attention learned from the labels, of held-out donors.",
+  "description" : "Attention-based multiple instance learning (AB-MIL) treats each sample as a bag of\ncell embeddings. A network weighs each cell with a learned, gated attention, sums\nthe weighted embeddings into one vector per sample, and predicts the label of the\nsample from it, all trained together on the labels. `mil_mean` is the same with the\nattention replaced by the mean, to tell what the attention adds.\n\nUnlike the other aggregations, it learns from the labels, so it never embeds a sample\nit was trained on:\n\n* for each split of the solution into halves (the donors split into two halves,\n  stratified by label, `.uns[\\"split_repeats\\"]` times), a model is trained on one half\n  and embeds the other, held-out half: `.uns[\\"splits\\"]` keeps the held-out samples,\n  their embeddings and predicted labels, for the metrics of the halves;\n* for each fold of the solution's cross-validation (`.uns[\\"cv_repeats\\"]` repeats), a\n  model is trained on the other folds and predicts the fold: `.uns[\\"cv_splits\\"]` keeps\n  the held-out samples and the probability of each label (in the order of\n  `.uns[\\"labels\\"]`), which `balanced_accuracy` scores.\n\nAs the format needs one representation per sample, `.obsm[\\"X_emb\\"]` is the mean\npredicted probability of each label over the halves in which the sample was held out;\nno metric uses it.\n\nEach embedding dimension is standardized with the cells of the training samples. At\nmost `--max_cells` random cells of a sample are used in each training step, and the\nloss weighs the labels equally. A fifth of the training donors is held out for\nvalidation: training stops after `--patience` epochs without a lower validation loss\n(at most `--max_epochs`), and keeps the weights with the lowest.\n",
   "test_resources" : [
     {
       "type" : "python_script",
@@ -3577,7 +3735,7 @@ meta = [
     "engine" : "docker",
     "output" : "target/nextflow/aggregations/abmil",
     "viash_version" : "0.9.7",
-    "git_commit" : "54d01dba852fb2115d8e56a0c4b19cd8c999b861",
+    "git_commit" : "7a1abe58f083bc3930e40fc7fcd90142daac4743",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_foundation_models"
   },
   "package_config" : {
@@ -3594,7 +3752,7 @@ meta = [
           "dest" : "resources_test/common/cxg_mouse_pancreas_atlas/dataset.anndata.zarr"
         },
         {
-          "path" : "lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0002",
+          "path" : "lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0003",
           "dest" : "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas",
           "strip_prefix" : "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/"
         },
@@ -3663,10 +3821,7 @@ def innerWorkflowFactory(args) {
   def rawScript = '''set -e
 tempscript=".viash_script.py"
 cat > "$tempscript" << VIASHMAIN
-import anndata as ad
-import numpy as np
-import pandas as pd
-import torch
+import sys
 
 ## VIASH START
 # The following code has been auto-generated by Viash.
@@ -3675,7 +3830,9 @@ par = {
   'input_embedding': $( if [ ! -z ${VIASH_PAR_INPUT_EMBEDDING+x} ]; then echo "r'${VIASH_PAR_INPUT_EMBEDDING//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
   'output': $( if [ ! -z ${VIASH_PAR_OUTPUT+x} ]; then echo "r'${VIASH_PAR_OUTPUT//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
   'input_solution': $( if [ ! -z ${VIASH_PAR_INPUT_SOLUTION+x} ]; then echo "r'${VIASH_PAR_INPUT_SOLUTION//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
-  'epochs': $( if [ ! -z ${VIASH_PAR_EPOCHS+x} ]; then echo "int(r'${VIASH_PAR_EPOCHS//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi ),
+  'max_epochs': $( if [ ! -z ${VIASH_PAR_MAX_EPOCHS+x} ]; then echo "int(r'${VIASH_PAR_MAX_EPOCHS//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi ),
+  'patience': $( if [ ! -z ${VIASH_PAR_PATIENCE+x} ]; then echo "int(r'${VIASH_PAR_PATIENCE//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi ),
+  'validation_fraction': $( if [ ! -z ${VIASH_PAR_VALIDATION_FRACTION+x} ]; then echo "float(r'${VIASH_PAR_VALIDATION_FRACTION//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi ),
   'max_cells': $( if [ ! -z ${VIASH_PAR_MAX_CELLS+x} ]; then echo "int(r'${VIASH_PAR_MAX_CELLS//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi ),
   'hidden_dim': $( if [ ! -z ${VIASH_PAR_HIDDEN_DIM+x} ]; then echo "int(r'${VIASH_PAR_HIDDEN_DIM//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi ),
   'learning_rate': $( if [ ! -z ${VIASH_PAR_LEARNING_RATE+x} ]; then echo "float(r'${VIASH_PAR_LEARNING_RATE//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi ),
@@ -3708,118 +3865,10 @@ dep = {
 
 ## VIASH END
 
+sys.path.append(meta["resources_dir"])
+import mil
 
-class GatedAttentionMIL(torch.nn.Module):
-  """Gated attention pooling of the cells of a sample, then a linear classifier (Ilse et al. 2018)."""
-
-  def __init__(self, n_dims, hidden_dim, n_labels):
-    super().__init__()
-    self.attention_v = torch.nn.Linear(n_dims, hidden_dim)
-    self.attention_u = torch.nn.Linear(n_dims, hidden_dim)
-    self.attention_w = torch.nn.Linear(hidden_dim, 1)
-    self.classifier = torch.nn.Linear(n_dims, n_labels)
-
-  def embed(self, cells):
-    """The embedding of a sample: the attention-weighted sum of the embeddings of its cells."""
-    gate = torch.tanh(self.attention_v(cells)) * torch.sigmoid(self.attention_u(cells))
-    attention = torch.softmax(self.attention_w(gate), dim=0)
-    return (attention * cells).sum(dim=0)
-
-  def forward(self, cells):
-    return self.classifier(self.embed(cells))
-
-
-print(">> Read input", flush=True)
-dataset = ad.read_zarr(par["input_dataset"])
-embedding = ad.read_zarr(par["input_embedding"])
-solution = ad.read_zarr(par["input_solution"])
-
-assert (embedding.obs_names == dataset.obs_names).all(), "the cells of the embedding and the dataset differ"
-assert "split_repeats" in solution.uns, "the solution has no halves: rerun process_dataset"
-
-X = np.asarray(embedding.obsm["X_emb"], dtype=np.float32)
-samples = solution.obs_names.to_numpy()
-labels = np.unique(solution.obs["label"].astype(str))
-y = pd.Categorical(solution.obs["label"].astype(str), categories=labels).codes.astype(np.int64)
-cells_of = pd.Series(np.arange(len(X))).groupby(dataset.obs["sample_id"].astype(str).to_numpy()).apply(np.asarray)
-missing = set(samples) - set(cells_of.index)
-assert not missing, f"the dataset has no cells of samples {sorted(missing)}"
-cells_of = [cells_of[s] for s in samples]
-device = "cuda" if torch.cuda.is_available() else "cpu"
-n_repeats = int(solution.uns["split_repeats"])
-print(f"{len(samples)} samples, labels {dict(zip(labels, np.bincount(y).tolist()))}, {X.shape[1]} dimensions, on {device}", flush=True)
-
-splits = {}
-probabilities = np.zeros((len(samples), len(labels)))
-print(f">> Train on one half of the donors and embed the other, for {n_repeats} x 2 halves", flush=True)
-for repeat in range(n_repeats):
-  half_of = solution.obs[f"half_{repeat}"].to_numpy()
-  for half in (0, 1):
-    i = 2 * repeat + half
-    held_out, train = np.flatnonzero(half_of == half), np.flatnonzero(half_of != half)
-    rng = np.random.default_rng(par["seed"] + i)
-    torch.manual_seed(par["seed"] + i)
-    # standardize each dimension with the cells of the training samples
-    train_cells = np.concatenate([cells_of[s] for s in train])
-    mean = X[train_cells].mean(axis=0)
-    std = X[train_cells].std(axis=0)
-    std[std == 0] = 1
-
-    def bag(sample, max_cells=None):
-      cells = cells_of[sample]
-      if max_cells is not None and len(cells) > max_cells:
-        cells = rng.choice(cells, max_cells, replace=False)
-      return torch.from_numpy((X[cells] - mean) / std).to(device)
-
-    model = GatedAttentionMIL(X.shape[1], par["hidden_dim"], len(labels)).to(device)
-    train_labels = np.unique(y[train])
-    # with very few samples, a half can have a single label: nothing to learn, so the
-    # model stays as initialized
-    if len(train_labels) > 1:
-      optimizer = torch.optim.Adam(model.parameters(), lr=par["learning_rate"], weight_decay=par["weight_decay"])
-      # the labels weigh equally, however many training samples have them
-      label_counts = np.bincount(y[train], minlength=len(labels)).astype(np.float32)
-      weights = np.where(label_counts > 0, len(train) / (len(train_labels) * np.maximum(label_counts, 1)), 0)
-      loss_function = torch.nn.CrossEntropyLoss(weight=torch.from_numpy(weights.astype(np.float32)).to(device))
-      model.train()
-      for epoch in range(par["epochs"]):
-        for sample in rng.permutation(train):
-          optimizer.zero_grad()
-          loss = loss_function(model(bag(sample, par["max_cells"]))[None], torch.tensor([y[sample]], device=device))
-          loss.backward()
-          optimizer.step()
-
-    # the held-out half, by a model that has not seen its labels: the embedding of each
-    # sample and its predicted label
-    model.eval()
-    with torch.no_grad():
-      embeddings = [model.embed(bag(s)) for s in held_out]
-      p = torch.softmax(model.classifier(torch.stack(embeddings)), dim=1).cpu().numpy()
-    probabilities[held_out] += p
-    splits[f"split_{repeat}_{half}"] = {
-      "held_out": samples[held_out].astype(str),
-      "predictions": labels[np.argmax(p, axis=1)].astype(str),
-      "embedding": torch.stack(embeddings).cpu().numpy().astype(np.float64),
-    }
-    print(f"split {i + 1} of {2 * n_repeats} done", flush=True)
-
-print(">> Write output", flush=True)
-output = ad.AnnData(
-  obs=pd.DataFrame(index=pd.Index(samples)),
-  # the format needs one representation per sample: the mean predicted probability of
-  # each label over the splits in which the sample was held out. The metrics use the
-  # embeddings of each split instead
-  obsm={"X_emb": probabilities / n_repeats},
-  uns={
-    "dataset_id": embedding.uns["dataset_id"],
-    "normalization_id": embedding.uns["normalization_id"],
-    "method_id": embedding.uns["method_id"],
-    "aggregation_id": meta["name"],
-    "splits": splits,
-  },
-)
-print(output, flush=True)
-output.write_zarr(par["output"])
+mil.run(par, meta, pooling="attention")
 VIASHMAIN
 python -B "$tempscript"
 '''

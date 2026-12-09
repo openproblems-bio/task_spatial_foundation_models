@@ -97,3 +97,98 @@
   Only the `_halves` metrics are run on it (`info.supports_supervised`); its
   `knn_label_halves` is flagged as supervised, and `balanced_accuracy_halves` scores its
   own predictions. It only runs on the reference methods, and uses a GPU if there is one.
+
+* Evaluation v2: every metric now preprocesses a representation the same way, fitted on
+  what it learns from (`src/utils/evaluation.py`, with unit checks in
+  `src/utils/test_evaluation.py`, run with every metric's tests): features that do not
+  vary dropped, z-scored, declared blocks of features weighed as one feature each,
+  projected on up to 50 principal components. `cell_type_mean_proportions` declares a block
+  per cell type and one for the proportions, and `gloscope` and `mofa` declare their output
+  as coordinates, which are only centered.
+
+* The probes are trained on cross-validation folds grouped by study, and the scores of ranks
+  and neighbours are computed in the held-out halves of the donors, so every metric exists
+  once. `process_dataset` writes 3 repeats of 5 folds, stratified by label and grouped by
+  study (`--obs_study`, default `dataset_id`; studies that share a donor are one group), or
+  by donor if fewer than 5 groups have every label (`.uns["cv_grouping"]`). It also records
+  which metrics the dataset has enough donors for (`.uns["applicability"]`); a metric that
+  fails its threshold exits with code 99. `--ignore_applicability` runs them all, for tests.
+
+* Categorical targets are now scored by the mAP@R of the samples of other donors ranked by
+  distance, corrected for chance with 200 permutations of the target within the strata the
+  metric conditions on: (mAP@R - null) / (1 - null). Ties count with their expected value
+  over all orders, so that a representation without information scores 0. The
+  5-nearest-neighbour vote of SPARE is an extra field. Renamed `knn_label_halves` to
+  `map_label_halves` and `knn_batch_excess_halves` to `map_batch_excess_halves`, and added
+  `map_label_within_study_halves`, which only compares samples of the same study.
+  Removed `knn_label`, `knn_batch`, `knn_batch_halves`, `knn_batch_excess` and
+  `balanced_accuracy_halves`.
+
+* `balanced_accuracy` is now a probe on the cross-validation folds (logistic regression, C
+  chosen by an inner cross-validation grouped as the outer one), with the AUROC and the
+  balanced accuracy of each study as extra fields; for `abmil` and `mil_mean`, it scores
+  their own predictions of each fold.
+
+* Outcomes are typed: `process_dataset` takes `--obs_outcomes` as `name:type[:spec]`
+  (binary, nominal, ordinal with its levels, continuous, or survival with its time and
+  event columns), keeps `--obs_covariates` with automatic types, adds `--obs_sex` as a
+  nominal outcome, and takes `--survival_clinical`. Added the probes `probe_categorical`,
+  `probe_ordinal` (ordinal C-index), `probe_continuous` (Spearman correlation) and
+  `probe_survival` (Uno's C within study of a Cox model of donors, or its gain over a
+  clinical-only model). `knn_covariates_halves` now compares samples of the same label
+  only, and scores each outcome by its type, corrected for chance.
+
+* Added `aggregations/mil_mean`, AB-MIL with the attention replaced by the mean, as its
+  like-for-like control: both now share `src/utils/mil.py`, stop early on a fifth of the
+  training donors (at most 100 epochs, patience 10), and are also trained on the
+  cross-validation folds, whose predictions they keep in `.uns["cv_splits"]`.
+
+* Added the control `clinical_variables`: each cell embedded by the other clinical variables
+  of its sample.
+
+* Added consistency metrics: `data_processors/perturb_samples` adds perturbed copies of each
+  sample (two halves of its cells, and subsamples of 50, 100 and 200 cells), which
+  `run_benchmark` aggregates with the samples (`--consistency`, default true) for
+  `split_half_rank_halves` and `invariance_cells_halves`; `replicate_rank_halves` ranks
+  samples of the same donor and label (`--obs_replicate_group`).
+
+* Each metric's config tags it `ranked` or `diagnostic` (`role`), and
+  `scripts/report/paired_comparisons.py` compares each row with a reference row on the same
+  splits, with the corrected resampled t-test, and ranks the rows over datasets.
+
+* `replicate_rank_halves` scores each kind of pair of samples of a donor separately (`same_region`,
+  `core_vs_border`, `serial`, `cross_study_or_assay`, `other`), with `same_region` as the
+  headline if there are enough pairs, and reports the median distance between partners as a
+  ratio to that between samples of the same label of other donors; `split_half_rank_halves`
+  reports the same ratio for the two halves of a sample (`split_half_ratio_same_label`). The
+  CRC loader (`scripts/create_resources/cellxgene_source_h5ad.py`, from the
+  `combat-full-dataset` branch) derives `replicate_group` (donor and time point) and
+  `replicate_region` (core, border, unspecified or possibly normal), which `process_dataset`
+  passes on with `--obs_replicate_group` and `--obs_replicate_region`.
+
+* Added the directional metrics `direction_coherence` and `direction_probe`, on datasets of
+  paired samples (`--obs_pair_id`, `--obs_pair_role` in `process_dataset`), and
+  `scripts/create_resources/crc_paired.py`, which builds a tumor and normal version of the
+  CRC atlas by reading only the selected cells of the CELLxGENE file over HTTP.
+
+
+* The permutation nulls of the ranking and neighbour scores shuffle the values between donors
+  (the samples of a donor that share a value as one unit), as the label and most clinical
+  variables are the same for all samples of a donor; shuffling single samples biased the
+  null, as the samples of a donor are never compared with each other. `probe_ordinal` and
+  `probe_continuous` correct for chance with the truth shuffled within each fold: a model
+  without information predicts the mean of its training folds, which pooled orders the
+  samples against the truth.
+
+* `process_dataset` merges an ordinal level of fewer than 20 donors into an adjacent level
+  (binary and nominal values of fewer donors are still missing), records how many donors
+  were merged or set to missing (`.uns["outcome_rare_values"]`), and reports the size and
+  label balance of each cross-validation fold and the adjusted Rand index between the
+  repeats (`.uns["cv_folds_summary"]`, `.uns["cv_repeat_ari"]`).
+
+* `probe_survival` records the number of principal components and the variance they explain,
+  as every metric does. A unit check shows that scores with ties equal their mean over random
+  orders of the tied samples.
+
+* `scripts/run_benchmark/run_crc_vm.sh` and `labels_vm.config`: the CRC benchmark on a single
+  machine with GPUs.

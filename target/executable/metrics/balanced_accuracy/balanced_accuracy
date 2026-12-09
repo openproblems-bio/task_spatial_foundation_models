@@ -454,9 +454,9 @@ ENV OPENBLAS_NUM_THREADS=4
 ENV MKL_NUM_THREADS=4
 ENV NUMBA_NUM_THREADS=4
 LABEL org.opencontainers.image.description="Companion container for running component metrics balanced_accuracy"
-LABEL org.opencontainers.image.created="2026-12-09T16:29:18Z"
+LABEL org.opencontainers.image.created="2026-12-09T19:22:26Z"
 LABEL org.opencontainers.image.source="https://github.com/openproblems-bio/task_spatial_foundation_models"
-LABEL org.opencontainers.image.revision="54d01dba852fb2115d8e56a0c4b19cd8c999b861"
+LABEL org.opencontainers.image.revision="7a1abe58f083bc3930e40fc7fcd90142daac4743"
 LABEL org.opencontainers.image.version="build_main"
 
 VIASHDOCKER
@@ -592,22 +592,10 @@ function ViashHelp {
   echo "        example:"
   echo "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/score.json"
   echo ""
-  echo "    --n_splits"
-  echo "        type: integer"
-  echo "        default: 5"
-  echo "        Number of folds of the cross-validation. It is lowered to the number of"
-  echo "        samples"
-  echo "        of the least common label if that is smaller, but kept at least 2."
-  echo ""
-  echo "    --n_repeats"
-  echo "        type: integer"
-  echo "        default: 10"
-  echo "        Number of times the cross-validation is repeated with different splits."
-  echo ""
   echo "    --seed"
   echo "        type: integer"
   echo "        default: 0"
-  echo "        A seed for the splits."
+  echo "        A seed for the inner cross-validation."
   echo ""
   echo "Viash built in Computational Requirements:"
   echo "    ---cpus=INT"
@@ -690,28 +678,6 @@ while [[ $# -gt 0 ]]; do
         --output=*)
             [ -n "$VIASH_PAR_OUTPUT" ] && ViashError Bad arguments for option \'--output=*\': \'$VIASH_PAR_OUTPUT\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
             VIASH_PAR_OUTPUT=$(ViashRemoveFlags "$1")
-            shift 1
-            ;;
-        --n_splits)
-            [ -n "$VIASH_PAR_N_SPLITS" ] && ViashError Bad arguments for option \'--n_splits\': \'$VIASH_PAR_N_SPLITS\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
-            VIASH_PAR_N_SPLITS="$2"
-            [ $# -lt 2 ] && ViashError Not enough arguments passed to --n_splits. Use "--help" to get more information on the parameters. && exit 1
-            shift 2
-            ;;
-        --n_splits=*)
-            [ -n "$VIASH_PAR_N_SPLITS" ] && ViashError Bad arguments for option \'--n_splits=*\': \'$VIASH_PAR_N_SPLITS\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
-            VIASH_PAR_N_SPLITS=$(ViashRemoveFlags "$1")
-            shift 1
-            ;;
-        --n_repeats)
-            [ -n "$VIASH_PAR_N_REPEATS" ] && ViashError Bad arguments for option \'--n_repeats\': \'$VIASH_PAR_N_REPEATS\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
-            VIASH_PAR_N_REPEATS="$2"
-            [ $# -lt 2 ] && ViashError Not enough arguments passed to --n_repeats. Use "--help" to get more information on the parameters. && exit 1
-            shift 2
-            ;;
-        --n_repeats=*)
-            [ -n "$VIASH_PAR_N_REPEATS" ] && ViashError Bad arguments for option \'--n_repeats=*\': \'$VIASH_PAR_N_REPEATS\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
-            VIASH_PAR_N_REPEATS=$(ViashRemoveFlags "$1")
             shift 1
             ;;
         --seed)
@@ -933,12 +899,6 @@ if [ -z ${VIASH_META_TEMP_DIR+x} ]; then
 fi
 
 # filling in defaults
-if [ -z ${VIASH_PAR_N_SPLITS+x} ]; then
-  VIASH_PAR_N_SPLITS="5"
-fi
-if [ -z ${VIASH_PAR_N_REPEATS+x} ]; then
-  VIASH_PAR_N_REPEATS="10"
-fi
 if [ -z ${VIASH_PAR_SEED+x} ]; then
   VIASH_PAR_SEED="0"
 fi
@@ -954,18 +914,6 @@ if [ ! -z "$VIASH_PAR_INPUT_AGGREGATED" ] && [ ! -e "$VIASH_PAR_INPUT_AGGREGATED
 fi
 
 # check whether parameters values are of the right type
-if [[ -n "$VIASH_PAR_N_SPLITS" ]]; then
-  if ! [[ "$VIASH_PAR_N_SPLITS" =~ ^[-+]?[0-9]+$ ]]; then
-    ViashError '--n_splits' has to be an integer. Use "--help" to get more information on the parameters.
-    exit 1
-  fi
-fi
-if [[ -n "$VIASH_PAR_N_REPEATS" ]]; then
-  if ! [[ "$VIASH_PAR_N_REPEATS" =~ ^[-+]?[0-9]+$ ]]; then
-    ViashError '--n_repeats' has to be an integer. Use "--help" to get more information on the parameters.
-    exit 1
-  fi
-fi
 if [[ -n "$VIASH_PAR_SEED" ]]; then
   if ! [[ "$VIASH_PAR_SEED" =~ ^[-+]?[0-9]+$ ]]; then
     ViashError '--seed' has to be an integer. Use "--help" to get more information on the parameters.
@@ -1133,17 +1081,9 @@ function interrupt {
 trap clean_up EXIT
 trap interrupt INT SIGINT
 cat > "\$tempscript" << 'VIASHMAIN'
-import json
 import sys
-import warnings
 
-import anndata as ad
 import numpy as np
-import sklearn.linear_model
-import sklearn.metrics
-import sklearn.model_selection
-import sklearn.pipeline
-import sklearn.preprocessing
 
 ## VIASH START
 # The following code has been auto-generated by Viash.
@@ -1151,8 +1091,6 @@ par = {
   'input_solution': $( if [ ! -z ${VIASH_PAR_INPUT_SOLUTION+x} ]; then echo "r'${VIASH_PAR_INPUT_SOLUTION//\'/\'\"\'\"r\'}'"; else echo None; fi ),
   'input_aggregated': $( if [ ! -z ${VIASH_PAR_INPUT_AGGREGATED+x} ]; then echo "r'${VIASH_PAR_INPUT_AGGREGATED//\'/\'\"\'\"r\'}'"; else echo None; fi ),
   'output': $( if [ ! -z ${VIASH_PAR_OUTPUT+x} ]; then echo "r'${VIASH_PAR_OUTPUT//\'/\'\"\'\"r\'}'"; else echo None; fi ),
-  'n_splits': $( if [ ! -z ${VIASH_PAR_N_SPLITS+x} ]; then echo "int(r'${VIASH_PAR_N_SPLITS//\'/\'\"\'\"r\'}')"; else echo None; fi ),
-  'n_repeats': $( if [ ! -z ${VIASH_PAR_N_REPEATS+x} ]; then echo "int(r'${VIASH_PAR_N_REPEATS//\'/\'\"\'\"r\'}')"; else echo None; fi ),
   'seed': $( if [ ! -z ${VIASH_PAR_SEED+x} ]; then echo "int(r'${VIASH_PAR_SEED//\'/\'\"\'\"r\'}')"; else echo None; fi )
 }
 meta = {
@@ -1184,79 +1122,41 @@ dep = {
 sys.path.append(meta["resources_dir"])
 import evaluation as ev
 
-
-def predict(X_train, y_train, X_test):
-  """Predict the labels of the test samples with a classifier trained on the others."""
-  train_labels = np.unique(y_train)
-  # with very few samples, a fold can leave only one label to train on
-  if len(train_labels) == 1:
-    return np.repeat(train_labels[0], len(X_test))
-  # no intercept and balanced class weights: the predictions depend only on the
-  # representations, so a representation without information predicts the same
-  # label for every sample, and scores 1 / number of labels
-  classifier = sklearn.pipeline.make_pipeline(
-    sklearn.preprocessing.StandardScaler(),
-    sklearn.linear_model.LogisticRegression(
-      class_weight="balanced", fit_intercept=False, max_iter=1000
-    ),
-  )
-  classifier.fit(X_train, y_train)
-  return classifier.predict(X_test)
-
-
 print(">> Read input", flush=True)
-solution = ad.read_zarr(par["input_solution"])
-aggregated = ad.read_zarr(par["input_aggregated"])
-
-missing = set(solution.obs_names) - set(aggregated.obs_names)
-assert not missing, f"the sample representations lack samples {sorted(missing)}"
-
-X = np.asarray(aggregated[solution.obs_names].obsm["X_emb"], dtype=np.float64)
+solution, aggregated = ev.read_inputs(par)
+ev.require(solution, "label_probe", "fewer than 10 donors of a label in a training fold")
 y = solution.obs["label"].astype(str).to_numpy()
-labels, counts = np.unique(y, return_counts=True)
-print(f"{len(y)} samples, labels: {dict(zip(labels, counts.tolist()))}", flush=True)
+study = ev.studies(solution)
+log = ev.PreprocessingLog()
 
-if counts.max() < 2:
-  raise ValueError("Every label has a single sample, so no label can be predicted from the other samples")
+if ev.supervised(aggregated):
+  # an aggregation that learns from the labels, such as AB-MIL, predicted each fold with
+  # its own classifier, trained on the other folds
+  print(">> Score the predictions of the held-out folds", flush=True)
+  classes = ev.strings(aggregated.uns["labels"])
+  position = {sample: i for i, sample in enumerate(solution.obs_names)}
+  results = {}
+  for name, split in sorted(aggregated.uns["cv_splits"].items()):
+    repeat, fold = (int(part) for part in name.split("_")[1:])
+    probabilities, fold_of = results.setdefault(repeat, (np.full((len(y), len(classes)), np.nan), np.full(len(y), -1)))
+    held_out = np.array([position[str(s)] for s in split["held_out"]])
+    probabilities[held_out] = np.asarray(split["probabilities"], dtype=float)
+    fold_of[held_out] = fold
+  results = [(repeat, *results[repeat]) for repeat in sorted(results)]
+  known = np.ones(len(y), dtype=bool)
+else:
+  print(">> Train on the other folds and predict each fold", flush=True)
+  X = np.asarray(aggregated[solution.obs_names].obsm["X_emb"], dtype=np.float64)
+  classes, known, y, results = ev.out_of_fold_classifier(X, y, solution, ev.representation_spec(aggregated), log, seed=par["seed"])
 
-# the samples of a donor are always on the same side of a split, so stratified folds need
-# as many donors of each label as there are folds
-donors = ev.donors(solution)
-donors_per_label = min(len(np.unique(donors[y == label])) for label in labels)
-n_splits = int(min(par["n_splits"], max(2, donors_per_label)))
-if donors_per_label < n_splits:
-  print(
-    f"WARNING: the least common label has {donors_per_label} donor(s), fewer than the "
-    f"{n_splits} folds, so not every fold has a sample of each label",
-    flush=True,
-  )
-  # sklearn would warn about the same for every repeat
-  warnings.filterwarnings("ignore", message="The least populated class in y")
-print(f">> Cross-validate with {n_splits} folds grouped by donor, repeated {par['n_repeats']} times", flush=True)
-
-# every repeat predicts each sample once, from the folds the sample is not in
-scores = []
-for repeat in range(par["n_repeats"]):
-  cv = sklearn.model_selection.StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=par["seed"] + repeat)
-  y_pred = np.empty(len(y), dtype=object)
-  for train, test in cv.split(X, y, groups=donors):
-    y_pred[test] = predict(X[train], y[train], X[test])
-  scores.append(sklearn.metrics.balanced_accuracy_score(y, y_pred.astype(str)))
-
-score = float(np.mean(scores))
-print(f"balanced accuracy: {score:.3f} (repeats: {min(scores):.3f} to {max(scores):.3f})", flush=True)
+per_repeat, extras = ev.classifier_cv_scores(y, known, classes, results, study)
 
 print(">> Write output", flush=True)
-output = {
-  "dataset_id": aggregated.uns["dataset_id"],
-  "normalization_id": aggregated.uns["normalization_id"],
-  "method_id": aggregated.uns["method_id"],
-  "aggregation_id": aggregated.uns["aggregation_id"],
-  "metric_ids": ["balanced_accuracy"],
-  "metric_values": [score],
-}
-with open(par["output"], "w") as f:
-  json.dump(output, f, indent=2)
+ev.write_score(
+  par["output"], aggregated, meta["name"], per_repeat,
+  **extras, cv_grouping=str(solution.uns.get("cv_grouping")), preprocessing=log.extras(),
+  supervised=ev.supervised(aggregated),
+)
 VIASHMAIN
 python -B "\$tempscript" &
 wait "\$!"
