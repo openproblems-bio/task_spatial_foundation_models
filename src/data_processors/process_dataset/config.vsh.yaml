@@ -22,6 +22,15 @@ arguments:
     default: false
     info:
       test_default: true
+  - name: "--obs_technical"
+    type: "string"
+    multiple: true
+    description: |
+      The .obs columns with technical variables, such as the sequencing technology or
+      the source dataset, for the batch mixing metric. The value of each sample is
+      written to the solution if the variable can be measured: if at least two of its
+      values have at least 2 samples each. Missing columns are skipped.
+    default: [assay, dataset_id]
   - name: "--seed"
     type: "integer"
     description: "A seed for the random split of the placeholder label."

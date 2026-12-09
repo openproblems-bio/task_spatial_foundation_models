@@ -11,8 +11,10 @@ workflow auto {
 methods = [
   no_information,
   true_label_embedding,
+  technical_variables,
   pca,
   cell_type_proportions,
+  hvg_expression,
   scvi,
   // foundation models; the ones without a model file download their weights
   geneformer,
@@ -48,13 +50,17 @@ aggregations = [
   max,
   gem,
   cell_type_mean_proportions,
+  gloscope,
+  mofa,
   // only applies to the uce method
   pulsar
 ]
 
 // construct list of metrics
 metrics = [
-  balanced_accuracy
+  balanced_accuracy,
+  knn_label,
+  knn_batch
 ]
 
 // the file names of the outputs that can be stored with --store_steps
@@ -119,15 +125,21 @@ aggregation_filter = { id, state, comp ->
   input_check && method_check && method_specific_check && allowed
 }
 
-// which metrics are run on a sample representation: the ones the user asked for
+// which metrics are run on a sample representation: the ones the user asked for,
+// and a metric of the technical variables (`info.requires_technical_covariates`)
+// only if the dataset has some that can be measured
 metric_filter = { id, state, comp ->
-  checkItemAllowed(
+  def technical_check = !comp.config.info.requires_technical_covariates ||
+    state.dataset_uns.technical_covariates
+  def allowed = checkItemAllowed(
     comp.config.name,
     state.metrics_include,
     state.metrics_exclude,
     "metrics_include",
     "metrics_exclude"
   )
+
+  technical_check && allowed
 }
 
 // the id of a run is the chain of steps that led to it:

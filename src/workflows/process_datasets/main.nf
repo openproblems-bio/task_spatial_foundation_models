@@ -43,7 +43,8 @@ workflow run_wf {
         input: "dataset",
         obs_sample: "obs_sample",
         obs_label: "obs_label",
-        random_label: "random_label"
+        random_label: "random_label",
+        obs_technical: "obs_technical"
       ],
       toState: [
         output_dataset: "output_dataset",

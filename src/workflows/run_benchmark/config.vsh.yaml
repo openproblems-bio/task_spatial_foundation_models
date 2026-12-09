@@ -177,8 +177,10 @@ dependencies:
   - name: data_processors/pseudobulk
   - name: control_methods/no_information
   - name: control_methods/true_label_embedding
+  - name: control_methods/technical_variables
   - name: methods/pca
   - name: methods/cell_type_proportions
+  - name: methods/hvg_expression
   - name: methods/scvi
   - name: methods/geneformer
   - name: methods/scgpt
@@ -203,8 +205,12 @@ dependencies:
   - name: aggregations/max
   - name: aggregations/gem
   - name: aggregations/cell_type_mean_proportions
+  - name: aggregations/gloscope
+  - name: aggregations/mofa
   - name: aggregations/pulsar
   - name: metrics/balanced_accuracy
+  - name: metrics/knn_label
+  - name: metrics/knn_batch
 
 runners:
   - type: nextflow

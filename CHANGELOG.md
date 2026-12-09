@@ -38,3 +38,20 @@
   The controls are only aggregated by the mean, as other aggregations can add
   information of their own. A method with a single aggregation is reported without
   it, e.g. `cell_type_proportions` instead of `cell_type_proportions` / `mean`.
+
+* Added the aggregations `gloscope` (the GloScope divergences between the cell
+  distributions of the samples, on the first principal components of the embedding,
+  placed by multidimensional scaling) and `mofa` (multicellular factor analysis, with
+  the mean embedding of each cell type as a view), and the baseline method
+  `hvg_expression` (the normalized expression of the most highly variable genes), so
+  that `hvg_expression` / `mofa` is MOFAcell.
+
+* Added two metrics of SPARE (Shitov et al. 2025), on the Euclidean distances between
+  the sample representations: `knn_label`, how well the label of a sample is predicted
+  from its 5 nearest samples (macro F1 rescaled so that 0 is chance), and `knn_batch`,
+  1 minus the same for its technical variables. Unlike in `patpy`, a sample's own value
+  is never used to predict it. `process_dataset` writes the technical variables that can
+  be measured (`--obs_technical`, default `assay` and `dataset_id`) to the solution, and
+  `knn_batch` only runs on datasets that have some. The control `technical_variables`
+  embeds each cell by the technical variables of its sample, so that it marks the worst
+  end of the batch mixing scale.

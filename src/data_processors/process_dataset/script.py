@@ -11,6 +11,7 @@ par = {
   "obs_sample": "batch",
   "obs_label": None,
   "random_label": True,
+  "obs_technical": ["assay", "dataset_id"],
   "seed": 123,
   "output_dataset": "dataset.anndata.zarr",
   "output_solution": "solution.anndata.zarr",
@@ -85,6 +86,30 @@ if (counts < 2).any():
     flush=True,
   )
 
+print(">> Find the technical variables that can be measured", flush=True)
+technical = {}
+for column in par["obs_technical"] or []:
+  if column not in adata.obs:
+    print(f"{column}: not in the dataset, skipped", flush=True)
+    continue
+  # the value of each sample, joined with "+" in the rare case that its cells differ
+  values = (
+    pd.DataFrame({"sample": sample_id.to_numpy(), "value": adata.obs[column].astype(str).to_numpy()})
+    .groupby("sample")["value"]
+    .agg(lambda v: "+".join(sorted(set(v))))
+    .reindex(samples)
+  )
+  counts_per_value = values.value_counts()
+  # the neighbours of a sample can only carry a value that other samples share
+  measurable = (counts_per_value >= 2).sum() >= 2
+  print(
+    f"{column}: samples per value {counts_per_value.to_dict()}"
+    + ("" if measurable else ", not measurable: fewer than two values have at least 2 samples"),
+    flush=True,
+  )
+  if measurable:
+    technical[column] = values
+
 print(">> Create the dataset", flush=True)
 output_dataset = subset_h5ad_by_format(adata, config, "output_dataset")
 
@@ -94,10 +119,18 @@ solution_spec = next(
 )
 solution_uns_names = [field["name"] for field in solution_spec["info"]["format"]["uns"]]
 output_solution = ad.AnnData(
-  obs=pd.DataFrame({"label": pd.Categorical(label.to_numpy())}, index=pd.Index(samples)),
+  obs=pd.DataFrame(
+    {
+      "label": pd.Categorical(label.to_numpy()),
+      **{column: pd.Categorical(values.to_numpy()) for column, values in technical.items()},
+    },
+    index=pd.Index(samples),
+  ),
   uns={name: adata.uns[name] for name in solution_uns_names if name in adata.uns},
 )
 output_solution.uns["label_name"] = label_name
+if technical:
+  output_solution.uns["technical_covariates"] = list(technical)
 print("solution:", output_solution, flush=True)
 
 print(">> Write data", flush=True)

@@ -25,6 +25,11 @@ argument_groups:
         type: boolean
         description: "Use a random placeholder label instead, only for testing the pipeline."
         default: false
+      - name: "--obs_technical"
+        type: string
+        multiple: true
+        description: "The .obs columns with technical variables of the samples, for the batch mixing metric."
+        default: [assay, dataset_id]
   - name: Outputs
     arguments:
       - name: "--output_dataset"
