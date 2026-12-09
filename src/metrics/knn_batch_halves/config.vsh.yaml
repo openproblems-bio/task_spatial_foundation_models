@@ -1,0 +1,70 @@
+__merge__: ../../api/comp_metric.yaml
+
+name: knn_batch_halves
+
+info:
+  # see `run_benchmark`: which outputs and datasets it is run on
+  supports_supervised: true
+  requires_splits: true
+  requires_technical_covariates: true
+  metrics:
+    - name: knn_batch_halves
+      label: kNN batch mixing (held-out halves)
+      summary: "How poorly the technical variables of a sample are predicted from its nearest samples, within held-out halves of the donors."
+      description: |
+        As `knn_batch`: 1 minus the rescaled macro F1 score of predicting each technical
+        variable of a sample from its nearest samples of other donors, averaged over the
+        technical variables. Here, the nearest samples are taken among the held-out half
+        only, and a variable that cannot be measured in a half (fewer than two values
+        with at least 2 samples) is left out of it.
+        It is computed in each held-out half of the solution's splits (the donors split
+        into two halves, stratified by label, `.uns["split_repeats"]` times), and
+        averaged over the halves; the score of each half and their standard deviation
+        are extra fields. For an aggregation that learns from the labels, such as
+        AB-MIL, the held-out half is embedded by the model trained on the other half.
+      references:
+        bibtex:
+          - |
+            @inproceedings{shitov2025benchmarking,
+              title = {Benchmarking Sample Representations from Single-Cell Data: Metrics for Biologically Meaningful Embeddings},
+              author = {Shitov, Vladimir and Moghareh Dehkordi, Mohammad and Luecken, Malte D},
+              booktitle = {ICLR 2025 Workshops},
+              year = {2025},
+              url = {https://openreview.net/forum?id=IoRv5afWtb}
+            }
+      min: 0
+      max: 1
+      maximize: true
+
+arguments:
+  - name: "--n_neighbors"
+    type: integer
+    default: 5
+    description: Number of nearest samples of other donors that predict a sample.
+  - name: "--covariates"
+    type: string
+    multiple: true
+    description: |
+      The columns of the solution's `.obs` to predict. By default, those listed in
+      `.uns["technical_covariates"]` of the solution.
+    info:
+      # the test dataset has none
+      test_default: label
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/utils/evaluation.py
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+    setup:
+      - type: python
+        packages: scikit-learn
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [lowtime, lowmem, lowcpu]

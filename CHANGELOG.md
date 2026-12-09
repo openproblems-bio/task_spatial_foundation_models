@@ -69,3 +69,31 @@
   (`info.methods`), as `pulsar` does for `uce`, replacing the fixed pairing of the two
   in the workflow. The test benchmark scripts only run the controls, the baselines,
   `scvi`, `scgpt` and `geneformer`.
+
+* Samples of the same donor are now kept together: `process_dataset` writes the donor of
+  each sample to the solution (`--obs_donor`, default `donor_id`), the cross-validation
+  of `balanced_accuracy` is grouped by donor, and no kNN metric predicts a sample from
+  another sample of its donor (unlike SPARE).
+
+* `process_dataset` splits the donors into two halves, stratified by label, 8 times with
+  a fixed seed (`--n_split_repeats`, `--split_seed`), and writes them to the solution
+  (`.obs["half_<r>"]`). It also writes covariates (`--obs_covariates`), other
+  sample-level variables than the label, skipping one that determines the label.
+
+* Added metrics computed in each held-out half and averaged, with the score of each half
+  and their standard deviation as extra fields: `balanced_accuracy_halves` (a logistic
+  regression trained on the other half, with its scaling, PCA and regularization fitted
+  on that half only), `knn_label_halves`, `knn_batch_halves`, `knn_batch_excess_halves`
+  and `knn_covariates_halves` (the chance-corrected macro F1 or signed Spearman of
+  predicting each covariate from the nearest samples). Added `knn_batch_excess`: how much
+  better the technical variables are predicted than in 200 shuffles within each label,
+  with the mean of the shuffles and the p-value as extra fields.
+
+* Added the aggregation `abmil`, attention-based multiple instance learning (Ilse et al.
+  2018): a gated attention network that pools the cell embeddings of a sample, trained on
+  the labels. As it learns from the labels (`info.supervised`), it gets the solution, is
+  trained on one half of each split and embeds the held-out half, and keeps for each
+  split the held-out samples, their embeddings and its predictions (`.uns["splits"]`).
+  Only the `_halves` metrics are run on it (`info.supports_supervised`); its
+  `knn_label_halves` is flagged as supervised, and `balanced_accuracy_halves` scores its
+  own predictions. It only runs on the reference methods, and uses a GPU if there is one.

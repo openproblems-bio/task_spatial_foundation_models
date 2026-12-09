@@ -8,7 +8,15 @@ info:
     obsm:
       - type: double
         name: X_emb
-        description: The representation of each sample. The rows are the samples, named as in `.obs["sample_id"]` of the dataset.
+        description: |
+          The representation of each sample. The rows are the samples, named as in
+          `.obs["sample_id"]` of the dataset.
+
+          An aggregation that learns from the labels, such as AB-MIL, has one
+          representation per split of the solution instead, of the held-out half only, in
+          `.uns["splits"]`: for each split, `held_out` (the held-out samples),
+          `embedding` (their representations, in that order) and `predictions` (the
+          labels it predicts for them). The metrics use those.
         required: true
     uns:
       - type: string
