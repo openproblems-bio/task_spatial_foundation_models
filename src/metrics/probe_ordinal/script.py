@@ -47,16 +47,17 @@ for outcome in outcomes:
   n_levels = len(solution.obs[outcome].cat.categories)
   levels = np.where(codes >= 0, codes, np.nan).astype(float)
   details = {}
-  for repeat, prediction in ev.out_of_fold_regressor(X, levels, solution, spec, log):
+  for repeat, prediction, fold_of in ev.out_of_fold_regressor(X, levels, solution, spec, log):
     scored = ~np.isnan(levels) & ~np.isnan(prediction)
     truth, score = levels[scored], prediction[scored]
     c = ev.ordinal_c_index(truth, score)
     if c is None:
       continue
-    null = [2 * ev.ordinal_c_index(rng.permutation(truth), score) - 1 for _ in range(par["n_permutations"])]
+    null = ev.within_fold_null(truth, score, fold_of[scored], lambda t, p: ev.rank_score(t, p, "ordinal"), rng, par["n_permutations"])
     rounded = np.clip(np.rint(score), 0, n_levels - 1)
     details[f"repeat_{repeat}"] = {
       "value": 2 * c - 1 - float(np.mean(null)),
+      "null_mean": float(np.mean(null)),
       "c_index": c,
       "quadratic_weighted_kappa": float(sklearn.metrics.cohen_kappa_score(truth.astype(int), rounded.astype(int), weights="quadratic")),
       "macro_mae": macro_mae(truth, rounded),

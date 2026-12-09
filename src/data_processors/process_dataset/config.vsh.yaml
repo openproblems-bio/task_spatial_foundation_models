@@ -130,9 +130,10 @@ arguments:
       Run every metric, even those for which the dataset has too few donors: 20 donors of
       each label for the label metrics of the halves, 3 studies with every label and 4
       donors for the within-study metric, 10 donors of each label in every training fold
-      for the probes, 20 donors with a value of an outcome (of each value, for a
-      categorical one; rarer values are missing) and 50 events for a survival outcome. For
-      tests on small datasets only.
+      for the probes, 20 donors with a value of an outcome (of each value, for a binary or
+      nominal one, whose rarer values are missing; an ordinal level of fewer donors is merged
+      into an adjacent level) and 50 events for a survival outcome. For tests on small
+      datasets only.
     default: false
     info:
       test_default: true

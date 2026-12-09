@@ -5,6 +5,7 @@ import anndata as ad
 import numpy as np
 import openproblems as op
 import pandas as pd
+import sklearn.metrics
 import sklearn.model_selection
 
 ## VIASH START
@@ -372,10 +373,22 @@ def stratified_group_folds(codes, groups, n_folds, rng):
 
 
 folds = np.zeros((len(samples), par["n_cv_repeats"]), dtype=int)
+cv_folds_summary = {}
 for repeat in range(par["n_cv_repeats"]):
   folds[:, repeat] = stratified_group_folds(label_codes, cv_group.to_numpy(), n_folds, np.random.default_rng(repeat))
   balance = pd.crosstab(folds[:, repeat], label.to_numpy())
-  print(f"repeat {repeat}, samples per label in each fold: {balance.to_dict('index')}", flush=True)
+  for fold, counts in balance.iterrows():
+    cv_folds_summary[f"repeat_{repeat}_fold_{fold}"] = {"n_samples": int(counts.sum()), **{str(k): int(v) for k, v in counts.items()}}
+    shares = ", ".join(f"{k} {v / counts.sum():.0%}" for k, v in counts.items())
+    print(f"repeat {repeat}, fold {fold}: {counts.sum()} samples ({shares})", flush=True)
+# how alike the repeats are: with few groups, such as studies, they can hardly differ
+cv_repeat_ari = {
+  f"{a}_{b}": float(sklearn.metrics.adjusted_rand_score(folds[:, a], folds[:, b]))
+  for a in range(par["n_cv_repeats"]) for b in range(a + 1, par["n_cv_repeats"])
+}
+print(f"adjusted Rand index between the fold assignments of the repeats: {cv_repeat_ari}", flush=True)
+if cv_repeat_ari and np.mean(list(cv_repeat_ari.values())) > 0.8:
+  print("WARNING: the repeats of the cross-validation are nearly the same folds (adjusted Rand index above 0.8)", flush=True)
 
 print(">> Check which metrics the dataset has enough donors for", flush=True)
 donors_per_label = pd.DataFrame({"donor": donor, "label": label}).groupby("label")["donor"].nunique()
@@ -395,18 +408,51 @@ applicability = {
   # the probes: 10 donors of each label in every training fold
   "label_probe": bool(training_donors >= 10),
 }
+
+
+def merge_rare_levels(values, minimum):
+  """An ordinal outcome with each level of fewer than `minimum` donors merged into an adjacent
+  level: the level with the fewest donors into its neighbour with fewer donors (the only one,
+  at an end), until every level has enough or one is left. Merged levels are named by their
+  levels joined with "/", e.g. "G1/G1-G2". Also the number of donors whose level was merged."""
+  values = values.cat.remove_unused_categories()
+  groups = [[level] for level in values.cat.categories]
+  merged_donors = 0
+  while len(groups) > 1:
+    counts = [donor[values.isin(group).to_numpy()].nunique() for group in groups]
+    i = int(np.argmin(counts))
+    if counts[i] >= minimum:
+      break
+    j = 1 if i == 0 else i - 1 if i == len(groups) - 1 or counts[i - 1] <= counts[i + 1] else i + 1
+    merged_donors += counts[i]
+    first, last = sorted((i, j))
+    groups[first:last + 1] = [groups[first] + groups[last]]
+  names = ["/".join(group) for group in groups]
+  mapping = {level: name for group, name in zip(groups, names) for level in group}
+  merged = pd.Categorical(values.astype(object).map(mapping), categories=names, ordered=True)
+  return pd.Series(merged, index=values.index), merged_donors
+
+
+rare_values = {}
 for name, values in outcomes.items():
   kind = outcome_types[name]
   known = values.notna()
+  rare_values[name] = {"merged_donors": 0, "missing_donors": 0}
   if kind in ("binary", "nominal"):
     # values of fewer than 20 donors are missing
     donors_per_value = pd.DataFrame({"donor": donor[known], "value": values[known]}).groupby("value")["donor"].nunique()
     rare = donors_per_value[donors_per_value < 20].index
     if len(rare) and not par["ignore_applicability"]:
-      print(f"{name}: values with fewer than 20 donors are missing: {list(rare)}", flush=True)
+      rare_values[name]["missing_donors"] = int(donor[values.isin(rare)].nunique())
+      print(f"{name}: values with fewer than 20 donors are missing: {list(rare)} ({rare_values[name]['missing_donors']} donors)", flush=True)
       outcomes[name] = values = values.where(~values.isin(rare))
     applicability[f"outcome_{name}"] = bool(values.nunique() >= 2)
   else:
+    if kind == "ordinal" and not par["ignore_applicability"]:
+      merged, rare_values[name]["merged_donors"] = merge_rare_levels(values, 20)
+      if rare_values[name]["merged_donors"]:
+        print(f"{name}: levels with fewer than 20 donors merged into adjacent ones: {list(merged.cat.categories)} ({rare_values[name]['merged_donors']} donors moved)", flush=True)
+      outcomes[name] = values = merged
     applicability[f"outcome_{name}"] = bool(donor[known].nunique() >= 20 and values[known].nunique() >= 2)
 for name, (time, event) in survival_columns.items():
   applicability[f"outcome_{name}"] = bool(donor[time.notna()].nunique() >= 20 and donor[event == 1].nunique() >= 50)
@@ -461,6 +507,10 @@ output_solution.uns["cv_repeats"] = par["n_cv_repeats"]
 output_solution.uns["cv_folds"] = n_folds
 output_solution.uns["cv_grouping"] = cv_grouping
 output_solution.uns["applicability"] = applicability
+output_solution.uns["cv_folds_summary"] = cv_folds_summary
+output_solution.uns["cv_repeat_ari"] = cv_repeat_ari
+if rare_values:
+  output_solution.uns["outcome_rare_values"] = rare_values
 if pair_id is not None:
   output_solution.uns["paired"] = True
 if outcome_types:

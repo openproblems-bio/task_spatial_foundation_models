@@ -82,6 +82,28 @@ distances = ev.preprocessed_distances(np.c_[age, grade], {"kind": "features", "b
 score, _ = ev.neighbour_mean_score(distances, donors, age, "continuous", n_permutations=50)
 assert score > 0.8, score
 
+print(">> Ties: the expected value over all orders is the mean over random tie-breaks", flush=True)
+# representations on a coarse grid, so that many distances tie
+grid = rng.integers(0, 3, size=(n, 2)).astype(float)
+distances = np.sqrt(((grid[:, None] - grid[None, :]) ** 2).sum(axis=-1))
+codes = ev.categorical_codes(label)
+keep = codes >= 0
+candidates, candidate_distances = ev.ranked_candidates(distances, donors, keep=keep)
+expected, _ = ev.map_at_r(candidates, ev.Ties(candidate_distances), codes, keep)
+draws, means = [], []
+ages = rng.normal(50, 10, n)
+for _ in range(2000):
+  # a random order of the tied candidates: jitter far below the gap between distances
+  jittered = distances + rng.uniform(0, 1e-6, distances.shape)
+  c, d = ev.ranked_candidates(jittered, donors, keep=keep)
+  draws.append(ev.map_at_r(c, ev.Ties(d), codes, keep)[0])
+  means.append(ages[c[:, :5]].mean(axis=1))
+print(f"expected {expected:.5f}, mean of random tie-breaks {np.mean(draws):.5f} (SD {np.std(draws):.5f})", flush=True)
+assert abs(expected - np.mean(draws)) < 4 * np.std(draws) / np.sqrt(len(draws)) + 1e-9
+weights = ev.neighbour_weights(candidate_distances, 5)
+shared = (weights * ages[np.maximum(candidates, 0)]).sum(axis=1) / 5
+assert np.allclose(shared, np.mean(means, axis=0), atol=4 * np.std(means, axis=0).max() / np.sqrt(len(means)) + 1e-9)
+
 print(">> The ordinal C-index", flush=True)
 assert ev.ordinal_c_index([0, 1, 2], [0.1, 0.5, 0.9]) == 1
 assert ev.ordinal_c_index([0, 1, 2], [0.9, 0.5, 0.1]) == 0

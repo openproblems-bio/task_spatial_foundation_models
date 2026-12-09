@@ -18,7 +18,10 @@ info:
         scale of the codes) and scored by the ordinal C-index: over all pairs of samples
         with different levels, 1 if their scores are ordered as their levels, 0.5 if they
         tie, 0 otherwise. The value is 2 C - 1 minus its mean over `--n_permutations`
-        shuffles of the levels, so that 0 is chance and 1 a perfect order; averaged over
+        shuffles of the levels within each fold, so that 0 is chance and 1 a perfect order
+        (shuffling within folds keeps the pattern of a model without information, which
+        predicts the mean of its training folds: pooled, such predictions order the samples
+        against the levels); averaged over
         the repeats, then over the outcomes. Samples without a level are left out.
 
         The probes are trained and tested on the cross-validation folds of the solution

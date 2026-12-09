@@ -118,6 +118,25 @@ info:
         description: Whether the samples are paired (`.obs["pair_id"]` and `.obs["pair_role"]`).
         required: false
       - type: integer
+        name: cv_folds_summary
+        description: |
+          A mapping of each fold of each repeat (`repeat_<r>_fold_<f>`) to its number of samples
+          and its number of samples of each label.
+        required: false
+      - type: double
+        name: cv_repeat_ari
+        description: |
+          A mapping of each pair of repeats (`<a>_<b>`) to the adjusted Rand index of their fold
+          assignments: near 1, the repeats are nearly the same folds.
+        required: false
+      - type: integer
+        name: outcome_rare_values
+        description: |
+          A mapping of each outcome to the number of donors whose value was set to missing (a
+          binary or nominal value of fewer than 20 donors) or merged into an adjacent level (an
+          ordinal level of fewer than 20 donors).
+        required: false
+      - type: integer
         name: cv_repeats
         description: |
           Number of repeats of the cross-validation: `.obs["cv_<r>"]` is the fold of each

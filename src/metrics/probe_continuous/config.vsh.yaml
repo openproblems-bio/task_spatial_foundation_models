@@ -14,8 +14,12 @@ info:
         For each continuous outcome of the solution (`.uns["outcomes"]`), a ridge
         regression with its penalty chosen by leave-one-out cross-validation is trained on
         the other folds. The out-of-fold predictions of a repeat are pooled and scored by
-        their signed Spearman correlation with the values (0 is chance), averaged over the
-        repeats, then over the outcomes. Samples without a value are left out.
+        their signed Spearman correlation with the values, minus its mean over
+        `--n_permutations` shuffles of the values within each fold, so that 0 is chance (a
+        model without information predicts the mean of its training folds, which pooled
+        orders the samples against the values; shuffling within folds keeps that). The value
+        is averaged over the repeats, then over the outcomes. Samples without a value are
+        left out.
 
         The probes are trained and tested on the cross-validation folds of the solution
         (`.obs["cv_<r>"]`, 5 folds stratified by label and grouped by study, or by donor
@@ -26,8 +30,8 @@ info:
         model, both fitted on the training folds only. The out-of-fold predictions of a
         repeat are pooled and scored, and the scores averaged over the repeats.
 
-        Extra fields, for each outcome: the R² of the pooled predictions, and the value of
-        each repeat.
+        Extra fields, for each outcome: the Spearman correlation before the correction, the
+        mean of the null, the R² of the pooled predictions, and the value of each repeat.
 
         Not run on aggregations that learn from the labels.
       references:
@@ -36,6 +40,16 @@ info:
       max: 1
       maximize: true
       role: ranked
+
+arguments:
+  - name: "--n_permutations"
+    type: integer
+    default: 200
+    description: Number of shuffles of the values within each fold in the null.
+  - name: "--seed"
+    type: integer
+    default: 0
+    description: A seed for the shuffles.
 
 resources:
   - type: python_script

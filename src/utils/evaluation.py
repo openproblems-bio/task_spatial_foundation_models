@@ -298,13 +298,35 @@ def map_at_r(candidates, ties, codes, queries):
   return float(np.mean(per_class)), used
 
 
-def permuted(values, strata, keep, rng):
-  """The values of a target shuffled among the samples of each stratum that have one."""
-  shuffled = values.copy()
-  for stratum in np.unique(strata[keep]):
-    members = np.flatnonzero(keep & (strata == stratum))
-    shuffled[members] = values[rng.permutation(members)]
-  return shuffled
+class Shuffler:
+  """Shuffles the values of a target among the samples of each stratum that have one, for a
+  permutation null. Between donors: the samples of a donor that share a value are shuffled as
+  one unit, so that the null keeps them alike, as the label and most clinical variables are in
+  the data (a donor whose samples differ is shuffled sample by sample). Shuffling single
+  samples would break that, and as the samples of the donor of a sample are never compared
+  with it, bias the null."""
+
+  def __init__(self, values, strata, keep, donors=None):
+    self.values = values
+    donors = donors if donors is not None else np.arange(len(values))
+    self.units = []
+    for stratum in np.unique(strata[keep]):
+      in_stratum = np.flatnonzero(keep & (strata == stratum))
+      units = []
+      for donor in np.unique(donors[in_stratum]):
+        members = in_stratum[donors[in_stratum] == donor]
+        if len({str(v) for v in values[members]}) == 1:
+          units.append(members)
+        else:
+          units.extend(members[:, None])
+      self.units.append(units)
+
+  def draw(self, rng):
+    shuffled = self.values.copy()
+    for units in self.units:
+      for unit, source in zip(units, rng.permutation(len(units))):
+        shuffled[unit] = self.values[units[source][0]]
+    return shuffled
 
 
 def null_summary(observed, null):
@@ -344,7 +366,8 @@ def map_score(distances, donors, values, strata=None, null_strata=None, k_spare=
   ties = Ties(candidate_distances)
   observed, used = map_at_r(candidates, ties, codes, keep)
   null_strata = null_strata if null_strata is not None else np.zeros(len(codes), dtype=int)
-  null = [map_at_r(candidates, ties, permuted(codes, null_strata, keep, rng), keep)[0] for _ in range(n_permutations)]
+  shuffler = Shuffler(codes, null_strata, keep, donors)
+  null = [map_at_r(candidates, ties, shuffler.draw(rng), keep)[0] for _ in range(n_permutations)]
   summary = null_summary(observed, null)
   score = None
   if observed is not None and summary["null_mean"] is not None and summary["null_mean"] < 1:
@@ -441,7 +464,8 @@ def neighbour_mean_score(distances, donors, values, kind, strata=None, null_stra
 
   observed = score(values)
   null_strata = null_strata if null_strata is not None else np.zeros(len(values), dtype=int)
-  null = [score(permuted(values, null_strata, keep, rng)) for _ in range(n_permutations)]
+  shuffler = Shuffler(values, null_strata, keep, donors)
+  null = [score(shuffler.draw(rng)) for _ in range(n_permutations)]
   summary = null_summary(observed, null)
   value = None if observed is None or summary["null_mean"] is None else observed - summary["null_mean"]
   return value, {"raw": observed, **summary, "n_queries": int(queries.sum())}
@@ -585,7 +609,8 @@ def classifier_cv_scores(y, known, classes, results, study=None):
 
 def out_of_fold_regressor(X, y, solution, spec, log=None):
   """For each repeat of the cross-validation, the prediction of a ridge regression trained
-  on the other folds, for every sample with a value of `y` (NaN otherwise)."""
+  on the other folds, for every sample with a value of `y` (NaN otherwise), and the fold of
+  each sample."""
   y = np.asarray(y, dtype=float)
   known = ~np.isnan(y)
   results = []
@@ -596,8 +621,24 @@ def out_of_fold_regressor(X, y, solution, spec, log=None):
       if not test.any() or train.sum() < 3:
         continue
       prediction[test] = fit_regressor(X[train], y[train], spec, log).predict(X[test])
-    results.append((repeat, prediction))
+    results.append((repeat, prediction, fold_of))
   return results
+
+
+def within_fold_null(truth, prediction, folds, score, rng, n_permutations=N_PERMUTATIONS):
+  """The scores of pooled out-of-fold predictions with the truth shuffled within each fold.
+  Each fold's predictions come from another model, and a model without information predicts
+  the mean of its training folds, which is lower where its test fold is higher: pooled, such
+  predictions order the samples against the truth. Shuffling within folds keeps that, so the
+  null captures it."""
+  null = []
+  for _ in range(n_permutations):
+    shuffled = truth.copy()
+    for fold in np.unique(folds):
+      members = np.flatnonzero(folds == fold)
+      shuffled[members] = truth[rng.permutation(members)]
+    null.append(score(shuffled, prediction))
+  return np.array([v for v in null if v is not None], dtype=float)
 
 
 def mean_extras(details):

@@ -171,3 +171,24 @@
   `scripts/create_resources/crc_paired.py`, which builds a tumor and normal version of the
   CRC atlas by reading only the selected cells of the CELLxGENE file over HTTP.
 
+
+* The permutation nulls of the ranking and neighbour scores shuffle the values between donors
+  (the samples of a donor that share a value as one unit), as the label and most clinical
+  variables are the same for all samples of a donor; shuffling single samples biased the
+  null, as the samples of a donor are never compared with each other. `probe_ordinal` and
+  `probe_continuous` correct for chance with the truth shuffled within each fold: a model
+  without information predicts the mean of its training folds, which pooled orders the
+  samples against the truth.
+
+* `process_dataset` merges an ordinal level of fewer than 20 donors into an adjacent level
+  (binary and nominal values of fewer donors are still missing), records how many donors
+  were merged or set to missing (`.uns["outcome_rare_values"]`), and reports the size and
+  label balance of each cross-validation fold and the adjusted Rand index between the
+  repeats (`.uns["cv_folds_summary"]`, `.uns["cv_repeat_ari"]`).
+
+* `probe_survival` records the number of principal components and the variance they explain,
+  as every metric does. A unit check shows that scores with ties equal their mean over random
+  orders of the tied samples.
+
+* `scripts/run_benchmark/run_crc_vm.sh` and `labels_vm.config`: the CRC benchmark on a single
+  machine with GPUs.

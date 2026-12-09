@@ -38,6 +38,7 @@ if not outcomes:
   ev.not_applicable("the solution has no survival outcome with at least 50 events")
 print("outcomes:", outcomes, flush=True)
 spec = {**ev.representation_spec(aggregated), "max_components": par["max_components"]}
+log = ev.PreprocessingLog()
 
 print(">> Average the representations of the samples of each donor", flush=True)
 obs = solution.obs.assign(donor=ev.donors(solution), study=ev.studies(solution))
@@ -154,6 +155,7 @@ for outcome in outcomes:
     cv = sklearn.model_selection.StratifiedKFold(n_splits=n_folds, shuffle=True, random_state=par["seed"] + repeat)
     for fold, (train, test) in enumerate(cv.split(X, event)):
       preprocessor = ev.Preprocessor(**spec).fit(X[train])
+      log.add(preprocessor)
       Z_train, Z_test = preprocessor.transform(X[train]), preprocessor.transform(X[test])
       scores = {}
       models = {"representation": (Z_train, Z_test)}
@@ -206,5 +208,5 @@ for outcome in outcomes:
 print(">> Write output", flush=True)
 ev.write_score(
   par["output"], aggregated, meta["name"], {name: ev.mean_or_none(v) for name, v in per_split.items()},
-  per_outcome=per_outcome,
+  per_outcome=per_outcome, preprocessing=log.extras(),
 )
