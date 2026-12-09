@@ -77,6 +77,38 @@ import scanpy as sc
 import scipy.sparse as sp
 import zarr
 
+def crc_replicates(obs: pd.DataFrame) -> pd.DataFrame:
+  """The replicate structure of the samples of the CRC atlas, from its metadata, for
+  `replicate_rank_halves`:
+
+  * `replicate_group`: the donor and the time point, so that serial biopsies are not pooled
+    with samples of the same time. The time point is the treatment status before resection
+    (naive or treated, e.g. before and after treatment in Li 2023), and for the serial
+    biopsies of Chen 2024 the time point in the sample id (`_T_I` to `_T_IV`).
+  * `replicate_region`: the region of the tumor (`core` or `border`, from `tumor_source`;
+    `unspecified` if unknown). A sample marked as tumor whose CELLxGENE disease is normal
+    (`possibly_normal`) may be normal tissue; the filter of the dataset leaves these out, which
+    is asserted here.
+
+  The type of a pair of samples of the same donor and label then follows from these and from
+  the dataset and assay of the two samples (see `replicate_rank_halves`): `serial`
+  (different time points), `cross_study_or_assay`, `core_vs_border`, `same_region` or
+  `other`.
+  """
+  sample = obs["sample_id"].astype(str)
+  treatment = obs["treatment_status_before_resection"].astype(str).replace({"nan": "unknown"})
+  serial = sample.str.extract(r"_T\d?_(I{1,3}|IV)$")[0]
+  time_point = treatment.where(serial.isna(), treatment + "_" + serial.fillna(""))
+  region = obs["tumor_source"].astype(str).where(obs["tumor_source"].astype(str).isin(["core", "border"]), "unspecified")
+  region = region.where(obs["disease"].astype(str) != "normal", "possibly_normal")
+  # the filter of the dataset leaves out the samples that may be normal tissue
+  assert not (region == "possibly_normal").any(), "samples marked as tumour may be normal tissue: check the obs_filter"
+  return pd.DataFrame(
+    {"replicate_group": obs["donor_id"].astype(str) + "|" + time_point, "replicate_region": region},
+    index=obs.index,
+  )
+
+
 DATASETS = [
   {
     "id": "cellxgene_census/combat",
@@ -138,10 +170,12 @@ DATASETS = [
     "obs_label_map": {"MSI-H": "MSI"},
     "obs_batch": ["dataset"],
     # raw counts only (some studies shared only normalised values), primary tumours, no sorting for
-    # cell types (it changes the composition), and a known microsatellite status
+    # cell types (it changes the composition), and a known microsatellite status. A sample the atlas
+    # marks as tumour but CELLxGENE as normal (the `_N_` samples of Joanito 2022 SG2 and a
+    # para-cancer sample of Zheng 2022) may be normal tissue, so it is left out
     "obs_filter": (
-      "matrix_type == 'raw counts' and sample_type == 'tumor' and enrichment_cell_types == 'naive' "
-      "and microsatellite_status in ['MSI', 'MSI-H', 'MSS']"
+      "matrix_type == 'raw counts' and sample_type == 'tumor' and disease != 'normal' "
+      "and enrichment_cell_types == 'naive' and microsatellite_status in ['MSI', 'MSI-H', 'MSS']"
     ),
     "keep_obs": [
       "study_id", "dataset", "platform", "tumor_source", "anatomic_location", "anatomic_region",
@@ -152,6 +186,8 @@ DATASETS = [
       "RECIST", "immune_infiltration_type", "age", "cell_type_coarse_crc_atlas",
       "cell_type_middle_crc_atlas", "cell_type_fine_crc_atlas",
     ],
+    # the replicate structure of the samples, for replicate_rank_halves
+    "derive_obs": crc_replicates,
     "dataset_name": "Colorectal cancer atlas (MSI vs MSS)",
     "dataset_url": "https://cellxgene.cziscience.com/collections/3a844375-60ea-474b-adf1-98e76928baee",
     "dataset_reference": "10.1016/j.ccell.2025.12.003",
@@ -163,7 +199,9 @@ DATASETS = [
       "with raw counts, not sorted for cell types, with a known microsatellite status. The label is "
       "`microsatellite_status` with MSI-H merged into MSI (MSI vs MSS). The other clinical columns (CMS type, "
       "stage, grade, mutations, treatment) are kept. The batch is the atlas' `dataset` (study and protocol); "
-      "MSI samples come from fewer studies than MSS samples."
+      "MSI samples come from fewer studies than MSS samples. Samples the atlas marks as tumour but CELLxGENE as "
+      "normal (`disease`) are left out, as they may be normal tissue. `replicate_group` (donor and time point) "
+      "and `replicate_region` (core, border or unspecified) describe the samples of the same donor."
     ),
   },
 ]
@@ -363,6 +401,10 @@ def build(dataset: dict, rng: np.random.Generator, output: Path) -> tuple[pd.Dat
     obs["sample_id"] = obs_sel[dataset["obs_sample"]].astype(str)
     obs["label"] = sample_labels(obs_sel, dataset)
     obs["batch"] = obs_sel[dataset["obs_batch"]].astype(str).agg("+".join, axis=1)
+    if dataset.get("derive_obs"):
+      derived = dataset["derive_obs"](obs_sel.assign(sample_id=obs["sample_id"]))
+      for column in derived.columns:
+        obs[column] = derived[column]
     for col in obs.columns:
       if obs[col].dtype == object:
         obs[col] = obs[col].astype("category")
