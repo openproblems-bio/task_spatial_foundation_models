@@ -3474,7 +3474,7 @@ meta = [
     "engine" : "docker",
     "output" : "target/nextflow/aggregations/gloscope",
     "viash_version" : "0.9.7",
-    "git_commit" : "755d946e252c123fbee596074a977c6509d17842",
+    "git_commit" : "bcad25eb5e17099a845e773a9685b63799fce6b0",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_foundation_models"
   },
   "package_config" : {
