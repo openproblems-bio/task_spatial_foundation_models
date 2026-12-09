@@ -383,7 +383,11 @@ def build(dataset: dict, rng: np.random.Generator, output: Path) -> tuple[pd.Dat
       subset.append(f"{args.samples_per_label} random samples per label")
     if args.n_cells_per_sample:
       subset.append(f"{args.n_cells_per_sample} random cells per sample")
-    description = dataset["dataset_description"] + f" Read from the source h5ad of CELLxGENE Census {args.census_version}."
+    if dataset.get("h5ad_url"):
+      source = f"the CELLxGENE Discover download {dataset['h5ad_url']}"
+    else:
+      source = f"the source h5ad of CELLxGENE Census {args.census_version}"
+    description = dataset["dataset_description"] + f" Read from {source}."
     if subset:
       description += f" Subset to {' and '.join(subset)} (seed {args.seed})."
     uns = {
