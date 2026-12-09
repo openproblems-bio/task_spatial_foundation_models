@@ -1,3 +1,4 @@
+import glob
 import os
 import sys
 import tempfile
@@ -55,7 +56,8 @@ else:
     snapshot_download(
         repo_id=HF_REPO,
         revision=HF_REVISION,
-        allow_patterns=[f"{par['model_name']}/*", "config.yaml"],
+        # escape the model name: the 170M names contain [...], a character class in patterns
+        allow_patterns=[f"{glob.escape(par['model_name'])}/*", "config.yaml"],
         local_dir=cache_dir,
     )
 print(f"Model files: {os.listdir(os.path.join(cache_dir, par['model_name']))}", flush=True)
