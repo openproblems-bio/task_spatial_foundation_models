@@ -69,9 +69,12 @@ engines:
           pip install -e .
       - type: python
         pypi:
-          - anndata<0.12
+          # anndata >= 0.12 and zarr >= 3 to read the zarr v3 datasets; scGPT
+          # still imports with them (only its scvi-tools < 1.0 doesn't, which
+          # embedding doesn't use)
+          - anndata>=0.12
           - pandas<3
-          - zarr<3
+          - zarr>=3
 
 runners:
   - type: executable

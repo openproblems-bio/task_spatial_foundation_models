@@ -59,6 +59,8 @@ engines:
       - type: python
         pypi:
           - accelerate==0.24.0
+          # UCE indexes Series by position with [], which pandas 3 reads as labels
+          - pandas<3
       - type: docker
         run: git clone https://github.com/snap-stanford/UCE.git /opt/UCE
 

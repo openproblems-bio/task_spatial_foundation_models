@@ -78,9 +78,11 @@ for start in range(0, x.n_obs, par["chunk_size"]):
         batch_size=par["batch_size"],
         device=device,
         use_fast_transformer=False,
-        return_new_adata=True,
+        # return_new_adata=True builds AnnData(..., dtype=...), which anndata >= 0.12
+        # no longer accepts; with False the embedding is put in obsm['X_scGPT']
+        return_new_adata=False,
     )
-    chunks.append(np.asarray(chunk.X))
+    chunks.append(np.asarray(chunk.obsm["X_scGPT"]))
 embedding = np.concatenate(chunks)
 
 print(">>> Writing output", flush=True)

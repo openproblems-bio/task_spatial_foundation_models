@@ -38,6 +38,10 @@ def write_embedding(adata, embedding, method_id, path):
     )
     print(output, flush=True)
     if path.rstrip("/").endswith(".zarr"):
+        # _viash.yaml sets ANNDATA_AUTO_SHARD_ZARR_V3=1 in every image, which fails
+        # when an older anndata (e.g. scPRINT-2's) writes its default zarr format 2
+        if hasattr(ad.settings, "zarr_write_format"):
+            ad.settings.zarr_write_format = 3
         output.write_zarr(path)
     else:
         output.write_h5ad(path, compression="gzip")

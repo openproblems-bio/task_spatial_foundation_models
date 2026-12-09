@@ -55,11 +55,22 @@ if par["model"] is not None:
     checkpoint_dir, model_temp = unpack_model(par["model"])
 else:
     download_dir = os.path.join(work_dir.name, "checkpoints")
-    subprocess.run(
-        [TRANSCRIPTFORMER, "download", par["model_name"].replace("_", "-"),
-         "--checkpoint-dir", download_dir],
-        check=True,
-    )
+    # The CLI downloads with urllib and no timeout, so a stalled connection hangs
+    # forever (seen on the GPU VM); give each attempt a time limit and retry
+    for attempt in range(1, 4):
+        try:
+            subprocess.run(
+                [TRANSCRIPTFORMER, "download", par["model_name"].replace("_", "-"),
+                 "--checkpoint-dir", download_dir],
+                check=True,
+                timeout=30 * 60,
+            )
+            break
+        except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as e:
+            print(f"Download attempt {attempt} failed: {e}", flush=True)
+            shutil.rmtree(download_dir, ignore_errors=True)
+            if attempt == 3:
+                raise
     checkpoint_dir = os.path.join(download_dir, par["model_name"])
 print(f"Checkpoint directory: '{checkpoint_dir}': {os.listdir(checkpoint_dir)}", flush=True)
 

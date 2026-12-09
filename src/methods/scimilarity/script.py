@@ -38,10 +38,11 @@ gene_overlap_threshold = 5000
 if 0.8 * x.n_vars < gene_overlap_threshold:
     gene_overlap_threshold = int(0.8 * x.n_vars)
     warn(f"Only {x.n_vars} genes, lowering gene_overlap_threshold to {gene_overlap_threshold}")
+# align_dataset reindexes by symbol, so duplicate symbols must be merged first
+x = scimilarity.utils.consolidate_duplicate_symbols(x)
 x = scimilarity.utils.align_dataset(
     x, embedder.gene_order, gene_overlap_threshold=gene_overlap_threshold
 )
-x = scimilarity.utils.consolidate_duplicate_symbols(x)
 x = scimilarity.utils.lognorm_counts(x)
 assert list(x.obs_names) == list(adata.obs_names), "SCimilarity reordered the cells"
 

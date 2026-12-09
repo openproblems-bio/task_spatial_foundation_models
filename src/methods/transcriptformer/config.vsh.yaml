@@ -68,11 +68,14 @@ engines:
       - type: docker
         env:
           - TRANSCRIPTFORMER_BIN=/opt/transcriptformer/bin/transcriptformer
+          # the base image points triton at CUDA 13's ptxas, which triton 3.1 (torch
+          # 2.5.1) can't parse; use the CUDA 12 ptxas it bundles (as in BI#112)
+          - TRITON_PTXAS_PATH=/opt/transcriptformer/lib/python3.11/site-packages/triton/backends/nvidia/bin/ptxas
           - UV_PYTHON_INSTALL_DIR=/opt/uv-python
         run: |
           pip install --no-cache-dir uv && \
             uv venv --python 3.11 /opt/transcriptformer && \
-            VIRTUAL_ENV=/opt/transcriptformer uv pip install --no-cache transcriptformer==0.6.1
+            VIRTUAL_ENV=/opt/transcriptformer uv pip install --no-cache transcriptformer==0.6.1 setuptools
 
 runners:
   - type: executable
