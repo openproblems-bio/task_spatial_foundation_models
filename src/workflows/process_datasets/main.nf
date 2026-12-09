@@ -46,7 +46,16 @@ workflow run_wf {
         random_label: "random_label",
         obs_technical: "obs_technical",
         obs_donor: "obs_donor",
-        obs_covariates: "obs_covariates"
+        obs_covariates: "obs_covariates",
+        obs_outcomes: "obs_outcomes",
+        obs_sex: "obs_sex",
+        survival_clinical: "survival_clinical",
+        obs_study: "obs_study",
+        obs_replicate_group: "obs_replicate_group",
+        obs_replicate_region: "obs_replicate_region",
+        obs_pair_id: "obs_pair_id",
+        obs_pair_role: "obs_pair_role",
+        ignore_applicability: "ignore_applicability"
       ],
       toState: [
         output_dataset: "output_dataset",

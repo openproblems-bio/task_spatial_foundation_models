@@ -12,6 +12,7 @@ methods = [
   no_information,
   true_label_embedding,
   technical_variables,
+  clinical_variables,
   pca,
   cell_type_proportions,
   hvg_expression,
@@ -53,21 +54,30 @@ aggregations = [
   gloscope,
   mofa,
   abmil,
+  mil_mean,
   // only applies to the uce method
   pulsar
 ]
 
-// construct list of metrics
+// construct list of metrics. the probes are scored on the cross-validation folds of the
+// solution, and the scores of ranks and neighbours on its held-out halves
 metrics = [
   balanced_accuracy,
-  balanced_accuracy_halves,
-  knn_label,
-  knn_label_halves,
-  knn_batch,
-  knn_batch_halves,
-  knn_batch_excess,
-  knn_batch_excess_halves,
-  knn_covariates_halves
+  probe_categorical,
+  probe_ordinal,
+  probe_continuous,
+  probe_survival,
+  map_label_within_study_halves,
+  map_label_halves,
+  map_batch_excess_halves,
+  knn_covariates_halves,
+  replicate_rank_halves,
+  // on datasets of paired samples only
+  direction_coherence,
+  direction_probe,
+  // on the samples and their perturbed copies only
+  split_half_rank_halves,
+  invariance_cells_halves
 ]
 
 // the file names of the outputs that can be stored with --store_steps
@@ -118,6 +128,9 @@ input_aggregations = [
 aggregation_filter = { id, state, comp ->
   // on a pseudobulk input, only some aggregations make sense: see input_aggregations
   def input_check = state.input_type == "cells" || comp.config.name in input_aggregations[state.input_type]
+  // the perturbed copies of the samples are only for the consistency metrics, which
+  // aggregations that learn from the labels do not support yet
+  def perturbed_check = !state.perturbed || !comp.config.info.supervised
   // a method can list the aggregations that make sense for its embedding, in
   // `info.aggregations`
   def method_check = !state.method_aggregations || comp.config.name in state.method_aggregations
@@ -136,21 +149,29 @@ aggregation_filter = { id, state, comp ->
     "aggregations_exclude"
   )
 
-  input_check && method_check && capability_check && combination_check && allowed
+  input_check && perturbed_check && method_check && capability_check && combination_check && allowed
 }
 
 // which metrics are run on a sample representation: the ones the user asked for, and
 // only on datasets with what they need (`info.requires_*`): the halves of the samples,
-// technical variables that can be measured, or covariates. an aggregation that learns
-// from the labels (`info.supervised`), such as AB-MIL, only has representations of
-// held-out halves, which only some metrics use (`info.supports_supervised`)
+// their cross-validation folds, technical variables that can be measured, or outcomes
+// of one of the types listed. an aggregation that learns from the labels
+// (`info.supervised`), such as AB-MIL, only has held-out representations and
+// predictions, which only some metrics use (`info.supports_supervised`). a metric for
+// which the dataset has too few donors exits with code 99 (not applicable)
 metric_filter = { id, state, comp ->
   def info = comp.config.info
+  def outcome_types = state.dataset_uns.outcome_types ?: []
   def requirements_check =
     (!info.requires_splits || state.dataset_uns.split_repeats) &&
+    (!info.requires_cv || state.dataset_uns.cv_repeats) &&
     (!info.requires_technical_covariates || state.dataset_uns.technical_covariates) &&
-    (!info.requires_covariates || state.dataset_uns.covariates)
+    (!info.requires_outcomes || info.requires_outcomes.any{ it in outcome_types }) &&
+    (!info.requires_pairs || state.dataset_uns.paired)
   def supervised_check = !state.aggregation_supervised || info.supports_supervised
+  // the consistency metrics (`info.requires_perturbed`) only run on the samples with
+  // their perturbed copies, and the other metrics only on the samples
+  def perturbed_check = (info.requires_perturbed ?: false) == (state.perturbed ?: false)
   def allowed = checkItemAllowed(
     comp.config.name,
     state.metrics_include,
@@ -159,16 +180,17 @@ metric_filter = { id, state, comp ->
     "metrics_exclude"
   )
 
-  requirements_check && supervised_check && allowed
+  requirements_check && supervised_check && perturbed_check && allowed
 }
 
 // the id of a run is the chain of steps that led to it:
-// <dataset_id>/<method_id>/<paramset_name>[/<input>]/<aggregation_id>/<metric_id>,
+// <dataset_id>/<method_id>/<paramset_name>[/<input>][/perturbed]/<aggregation_id>/<metric_id>,
 // where <input> is `pseudobulk` or `cell_type_pseudobulk` if the method did not
-// embed the cells
+// embed the cells, and `perturbed` marks the samples with their perturbed copies
 method_run_id = { id, state, comp ->
   id + "/" + comp.config.name + "/" + (state.paramset_name ?: "default") +
-    (state.input_type == "cells" ? "" : "/" + state.input_type)
+    (state.input_type == "cells" ? "" : "/" + state.input_type) +
+    (state.perturbed ? "/perturbed" : "")
 }
 aggregation_run_id = { id, state, comp ->
   id + "/" + comp.config.name
@@ -226,8 +248,9 @@ def attemptedRuns(ch, String step, List components, Closure filter, Closure run_
         def aggregation_id = step == "aggregation" ? comp.config.name : state.aggregation_id
         def run = [
           run_id: new_id,
-          // the run of which this run used the output
-          parent_run_id: step == "metric" ? id : null,
+          // the run of which this run used the output; for the samples with their
+          // perturbed copies, the result of the samples
+          parent_run_id: step == "metric" ? (state.result_run_id ?: id) : null,
           // the run of the method whose cell embedding this run used
           method_run_id: step == "aggregation" ? id : state.method_run_id,
           step: step,
@@ -317,6 +340,28 @@ workflow run_wf {
       toState: [cell_type_pseudobulk_dataset: "output"]
     )
 
+    // the samples with perturbed copies of them (halves and subsamples of their cells),
+    // for the consistency metrics, and the pseudobulk of those. on the cells, a method's
+    // embedding is repeated for the copies below, so that it never runs again for them
+    | perturb_samples.run(
+      key: "perturb_dataset",
+      runIf: { id, state -> state.consistency },
+      fromState: [input: "input_dataset"],
+      toState: [perturbed_dataset: "output"]
+    )
+    | pseudobulk.run(
+      key: "pseudobulk_perturbed",
+      runIf: { id, state -> state.consistency && state.pseudobulk },
+      fromState: [input: "perturbed_dataset"],
+      toState: [pseudobulk_perturbed_dataset: "output"]
+    )
+    | pseudobulk.run(
+      key: "pseudobulk_by_cell_type_perturbed",
+      runIf: { id, state -> state.consistency && state.cell_type_pseudobulk },
+      fromState: { id, state -> [input: state.perturbed_dataset, by_cell_type: true] },
+      toState: [cell_type_pseudobulk_perturbed_dataset: "output"]
+    )
+
     // expand the channel so parameterised methods run once per paramset.
     // the paramsets are read from the --paramsets file if provided, and
     // default to the method components' info.variants.
@@ -336,6 +381,14 @@ workflow run_wf {
       }
       if (state.cell_type_pseudobulk_dataset) {
         inputs << [input_type: "cell_type_pseudobulk", method_input: state.cell_type_pseudobulk_dataset]
+      }
+      // the pseudobulk of the perturbed copies, embedded by the methods (cheap: one
+      // profile per copy, or per cell type in each copy)
+      if (state.pseudobulk_perturbed_dataset) {
+        inputs << [input_type: "pseudobulk", perturbed: true, method_input: state.pseudobulk_perturbed_dataset]
+      }
+      if (state.cell_type_pseudobulk_perturbed_dataset) {
+        inputs << [input_type: "cell_type_pseudobulk", perturbed: true, method_input: state.cell_type_pseudobulk_perturbed_dataset]
       }
       inputs.collect{ input -> [id, state + input] }
     }
@@ -372,7 +425,20 @@ workflow run_wf {
       }
     )
 
+  // the cell embedding of each method repeated for the perturbed copies of the samples
+  perturbed_method_ch = method_ch
+    | filter{ id, state -> state.input_type == "cells" && !state.perturbed && state.perturbed_dataset }
+    | map{ id, state -> [id + "/perturbed", state + [perturbed: true]] }
+    | perturb_samples.run(
+      key: "perturb_embedding",
+      fromState: { id, state -> [input: state.perturbed_dataset, input_embedding: state.method_output] },
+      toState: { id, output, state ->
+        state + [method_input: state.perturbed_dataset, method_output: output.output_embedding]
+      }
+    )
+
   aggregation_ch = method_ch
+    | mix(perturbed_method_ch)
 
     // run all aggregations on the cell embedding of each method: each makes one
     // vector per sample
@@ -398,6 +464,8 @@ workflow run_wf {
           aggregation_id: comp.config.name,
           aggregation_supervised: comp.config.info.supervised ?: false,
           aggregation_run_id: id,
+          // the result the scores belong to: for the perturbed copies, that of the samples
+          result_run_id: id.replace("/perturbed", ""),
           aggregation_output: output.output
         ]
       }
@@ -433,7 +501,7 @@ workflow run_wf {
         paramset: resultParamset(state.paramset, state.aggregation_id, state.input_type, state.method_aggregations),
         metric_component: state.metric_id,
         metric_run_id: id,
-        run_ids: [state.aggregation_run_id]
+        run_ids: [state.result_run_id]
       ]
       [id, state + [score_uns: score_uns]]
     }
@@ -449,6 +517,8 @@ workflow run_wf {
   // the method runs that will be attempted, known before they run, so that the
   // aggregation runs of a method that fails are attempted, and so recorded as failed
   planned_method_ch = paramset_ch
+    // the perturbed copies are not results of their own
+    | filter{ id, state -> !state.perturbed }
     | flatMap{ id, state ->
       methods
         .findAll{ comp -> method_filter(id, state, comp) }
@@ -468,7 +538,7 @@ workflow run_wf {
       ["output", [attempted_runs: states.collect{it.run}]]
     }
 
-  finished_ch = finishedRuns(aggregation_ch, "aggregation")
+  finished_ch = finishedRuns(aggregation_ch | filter{ id, state -> !state.perturbed }, "aggregation")
     | mix(finishedRuns(scored_ch, "metric"))
 
   // the cell embeddings, if --store_steps includes method. the runs of the

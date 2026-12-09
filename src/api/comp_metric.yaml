@@ -25,5 +25,8 @@ test_resources:
     path: /common/component_tests/run_and_check_output.py
   - type: python_script
     path: /common/component_tests/check_config.py
+  # the shared steps of the metrics, on simulated samples
+  - type: python_script
+    path: /src/utils/test_evaluation.py
   - path: /resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas
     dest: resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas

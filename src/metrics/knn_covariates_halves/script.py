@@ -1,7 +1,6 @@
 import sys
 
 import numpy as np
-import pandas as pd
 
 ## VIASH START
 par = {
@@ -9,7 +8,8 @@ par = {
   "input_aggregated": "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/aggregated.anndata.zarr",
   "output": "output.json",
   "n_neighbors": 5,
-  "covariates": None,
+  "n_permutations": 200,
+  "seed": 0,
 }
 meta = {
   "name": "knn_covariates_halves",
@@ -22,42 +22,57 @@ import evaluation as ev
 
 print(">> Read input", flush=True)
 solution, aggregated = ev.read_inputs(par)
-covariates = par["covariates"] or list(solution.uns.get("covariates", []))
-if not covariates:
-  # the OpenProblems exit code for a component that does not apply to a dataset
-  print("NON-APPLICABLE ERROR: the solution has no covariates", flush=True)
-  sys.exit(99)
+types = dict(zip(solution.uns.get("outcomes", []), solution.uns.get("outcome_types", [])))
+outcomes = {
+  name: kind for name, kind in types.items()
+  if kind != "survival" and ev.applicable(solution, f"outcome_{name}")
+}
+if not outcomes:
+  ev.not_applicable("the solution has no outcomes other than the label and survival with enough donors")
+print("outcomes:", outcomes, flush=True)
+labels = solution.obs["label"].astype(str).to_numpy()
 donors = ev.donors(solution)
-continuous = {c: pd.api.types.is_numeric_dtype(solution.obs[c]) for c in covariates}
-print("covariates:", {c: "continuous" if v else "categorical" for c, v in continuous.items()}, flush=True)
+rng = np.random.default_rng(par["seed"])
+log = ev.PreprocessingLog()
 
-print(f">> In each held-out half, predict the covariates of each sample from its {par['n_neighbors']} nearest samples of other donors", flush=True)
-per_split, per_covariate = {}, {c: [] for c in covariates}
-for name, held_out, X, _ in ev.halves(solution, aggregated):
-  distances = ev.euclidean_distances(X)
-  scores = []
-  for covariate in covariates:
-    values = solution.obs[covariate].to_numpy()[held_out]
-    # missing values are left out, for this covariate only
-    known = ~pd.isna(values)
-    if continuous[covariate]:
-      y = values[known].astype(float)
-      if known.sum() < 3:
-        continue
-      score = ev.spearman(y, ev.predict_continuous(ev.neighbours(distances[np.ix_(known, known)], par["n_neighbors"], donors[held_out][known]), y))
+
+def values_of(name):
+  """The values of an outcome: as they are for a categorical one, as numbers (ordinal levels
+  as integer codes) otherwise, with NaN where missing."""
+  column = solution.obs[name]
+  if outcomes[name] in ("binary", "nominal"):
+    return column.to_numpy()
+  if outcomes[name] == "ordinal":
+    return np.where(column.cat.codes.to_numpy() >= 0, column.cat.codes.to_numpy(), np.nan)
+  return column.to_numpy(dtype=float)
+
+
+print(">> In each held-out half, compare each sample with the nearest samples of other donors with the same label", flush=True)
+per_split, details = {}, {}
+for name, held_out, X, _, spec in ev.halves(solution, aggregated):
+  distances = ev.preprocessed_distances(X, spec, log)
+  strata = labels[held_out]
+  per_outcome = {}
+  for outcome, kind in outcomes.items():
+    values = values_of(outcome)[held_out]
+    if kind in ("binary", "nominal"):
+      score, extras = ev.map_score(
+        distances, donors[held_out], values, strata=strata, null_strata=strata,
+        k_spare=par["n_neighbors"], rng=rng, n_permutations=par["n_permutations"],
+      )
     else:
-      y = values[known].astype(str)
-      if not ev.measurable(y):
-        continue
-      neighbourhoods = ev.neighbours(distances[np.ix_(known, known)], par["n_neighbors"], donors[held_out][known])
-      score = ev.calibrated_f1(y, ev.predict_categorical(neighbourhoods, y), clip=False)
+      score, extras = ev.neighbour_mean_score(
+        distances, donors[held_out], values, kind, strata=strata, null_strata=strata,
+        k=par["n_neighbors"], rng=rng, n_permutations=par["n_permutations"],
+      )
     if score is not None:
-      scores.append(score)
-      per_covariate[covariate].append(score)
-  per_split[name] = float(np.mean(scores)) if scores else None
+      per_outcome[outcome] = {"score": score, **extras}
+  per_split[name] = ev.mean_or_none([o["score"] for o in per_outcome.values()])
+  details[name] = per_outcome
 
 print(">> Write output", flush=True)
 ev.write_score(
-  par["output"], aggregated, "knn_covariates_halves", per_split,
-  per_covariate={c: float(np.mean(v)) if v else None for c, v in per_covariate.items()},
+  par["output"], aggregated, meta["name"], per_split,
+  per_outcome={o: ev.mean_extras({n: d[o] for n, d in details.items() if o in d}) for o in outcomes},
+  per_split_details=details, preprocessing=log.extras(), supervised=ev.supervised(aggregated),
 )

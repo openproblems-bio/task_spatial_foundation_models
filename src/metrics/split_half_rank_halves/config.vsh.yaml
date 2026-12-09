@@ -1,0 +1,68 @@
+__merge__: ../../api/comp_metric.yaml
+
+name: split_half_rank_halves
+
+info:
+  # see `run_benchmark`: only run on the representations of the samples and their
+  # perturbed copies (`data_processors/perturb_samples`)
+  requires_perturbed: true
+  requires_splits: true
+  test_setup:
+    perturbed:
+      input_aggregated: resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/aggregated_perturbed.anndata.zarr
+  metrics:
+    - name: split_half_rank_halves
+      label: Split-half rank (held-out halves)
+      summary: "How near the representations of two random halves of the cells of a sample are, among those of other donors."
+      description: |
+        The cells of each sample are split at random into two halves, stratified by cell
+        type (`data_processors/perturb_samples`), and each half is aggregated as a sample
+        of its own, with the original samples (so model-based aggregations such as
+        GloScope see all of them). A representation that captures the sample, and not the
+        draw of its cells, puts the two halves of a sample near each other.
+
+        In each held-out half of the solution's splits, the pool is the half-samples of the
+        held-out donors, preprocessed as for every metric, fitted on the pool. For each
+        half-sample, its twin (the other half of its sample) is ranked by Euclidean
+        distance among the twin and the half-samples of all other donors:
+        1 - U / (N - 1), with N those candidates and U the number nearer than the twin
+        (ties count half). 1 means the twin is always the nearest, 0.5 is chance. The
+        score is the mean over the half-samples, then over the splits.
+
+        Extra fields: the rate at which the twin is the nearest, and the median distance
+        between twins divided by the median distance between half-samples of different
+        donors (`split_half_ratio`), and between half-samples of different donors with the
+        same label (`split_half_ratio_same_label`, to compare with the `distance_ratio` of
+        each kind of replicate in `replicate_rank_halves`).
+      references:
+        bibtex:
+          - |
+            @misc{openproblems2026samplerepresentations,
+              title = {Foundation model sample representations: an OpenProblems task},
+              author = {{OpenProblems contributors}},
+              year = {2026},
+              howpublished = {\url{https://github.com/openproblems-bio/task_spatial_foundation_models}},
+              note = {The metric is defined in this task}
+            }
+      min: 0
+      max: 1
+      maximize: true
+      role: ranked
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/utils/evaluation.py
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+    setup:
+      - type: python
+        packages: scikit-learn
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [lowtime, lowmem, lowcpu]

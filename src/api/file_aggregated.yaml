@@ -12,11 +12,13 @@ info:
           The representation of each sample. The rows are the samples, named as in
           `.obs["sample_id"]` of the dataset.
 
-          An aggregation that learns from the labels, such as AB-MIL, has one
-          representation per split of the solution instead, of the held-out half only, in
-          `.uns["splits"]`: for each split, `held_out` (the held-out samples),
-          `embedding` (their representations, in that order) and `predictions` (the
-          labels it predicts for them). The metrics use those.
+          An aggregation that learns from the labels, such as AB-MIL, has no
+          representation of the samples it was trained on, so its outputs per split are in
+          `.uns["splits"]` (for each split into halves: `held_out`, the held-out samples,
+          `embedding`, their representations in that order, and `predictions`, their
+          predicted labels) and `.uns["cv_splits"]` (for each fold `cv_<r>_<f>` of the
+          cross-validation: `held_out` and `probabilities`, of each label in the order of
+          `.uns["labels"]`). The metrics use those.
         required: true
     uns:
       - type: string
@@ -35,3 +37,24 @@ info:
         name: aggregation_id
         description: "A unique identifier for the aggregation"
         required: true
+      - type: string
+        name: representation_kind
+        description: |
+          `features` (the default if absent), or `coordinates` for a representation whose
+          scale carries the distances between samples, such as multidimensional scaling or
+          factors: the metrics then only center it, without z-scoring each dimension.
+        required: false
+      - type: string
+        name: feature_block_names
+        description: |
+          Blocks of features that the metrics weigh equally, each as one feature, e.g. one
+          per cell type and one for the proportions in `cell_type_mean_proportions`: the
+          name of each block, with its first column in `feature_block_starts` and the column
+          after its last in `feature_block_ends` (integers). Absent if there are none.
+        multiple: true
+        required: false
+      - type: string
+        name: labels
+        description: The labels, in the order of the probabilities of `.uns["cv_splits"]`, for an aggregation that learns from them.
+        multiple: true
+        required: false

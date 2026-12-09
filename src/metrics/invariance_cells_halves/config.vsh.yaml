@@ -1,0 +1,70 @@
+__merge__: ../../api/comp_metric.yaml
+
+name: invariance_cells_halves
+
+info:
+  # see `run_benchmark`: only run on the representations of the samples and their
+  # perturbed copies (`data_processors/perturb_samples`)
+  requires_perturbed: true
+  requires_splits: true
+  test_setup:
+    perturbed:
+      input_aggregated: resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/aggregated_perturbed.anndata.zarr
+  metrics:
+    - name: invariance_cells_halves
+      label: Invariance to cell count (held-out halves)
+      summary: "How near the representation of a subsample of the cells of a sample is to that of the sample, among the samples of other donors."
+      description: |
+        Each sample is subsampled to n random cells (all if it has fewer), for each n of
+        `data_processors/perturb_samples` (50, 100 and 200), and each subsample is
+        aggregated as a sample of its own, with the original samples. A representation
+        that does not depend on how many cells were sequenced puts a subsample near its
+        sample.
+
+        In each held-out half of the solution's splits, the preprocessing of every metric is
+        fitted on the original samples of the held-out donors and applied to their
+        subsamples. Each subsample's sample is ranked by Euclidean distance among the
+        original samples of the held-out half, its own and those of other donors:
+        1 - U / (N - 1), with N those candidates and U the number nearer than its sample
+        (ties count half). 1 means its sample is always the nearest, 0.5 is chance.
+
+        The score is the value for `--n_cells` (100) cells, the mean over the subsamples
+        and the splits; the values for every number of cells are extra fields.
+      references:
+        bibtex:
+          - |
+            @misc{openproblems2026samplerepresentations,
+              title = {Foundation model sample representations: an OpenProblems task},
+              author = {{OpenProblems contributors}},
+              year = {2026},
+              howpublished = {\url{https://github.com/openproblems-bio/task_spatial_foundation_models}},
+              note = {The metric is defined in this task}
+            }
+      min: 0
+      max: 1
+      maximize: true
+      role: diagnostic
+
+arguments:
+  - name: "--n_cells"
+    type: integer
+    default: 100
+    description: The number of cells of the subsamples whose score is the value of the metric.
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/utils/evaluation.py
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+    setup:
+      - type: python
+        packages: scikit-learn
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [lowtime, lowmem, lowcpu]

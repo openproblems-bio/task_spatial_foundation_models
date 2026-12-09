@@ -1,0 +1,35 @@
+__merge__: ../../api/comp_control_method.yaml
+
+name: clinical_variables
+label: Clinical variables
+summary: "A control of what the other clinical variables explain: each cell is embedded by the clinical variables of its sample, other than the label."
+description: |
+  A control that represents the samples by their other clinical variables only, the
+  outcomes in `.uns["outcomes"]` of the solution other than survival, such as the stage
+  of a tumor and the age of the donor: each cell is embedded by the values of its sample,
+  one-hot encoded for a binary or nominal variable, and standardized for an ordinal (as
+  integer codes) or continuous one. A missing value is 0, the mean. It shows how much of
+  the label the other clinical variables explain, and the best score of the metrics of
+  those variables. On a dataset without other clinical variables, every cell gets the
+  same vector, as in `no_information`.
+
+info:
+  preferred_normalization: counts
+  # a control marks one end of the scale of the scores, which needs one aggregation
+  # only. Other aggregations can add information of their own, such as the cell type
+  # proportions, and would move the control away from that end.
+  aggregations: [mean]
+
+resources:
+  - type: python_script
+    path: script.py
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [lowtime, lowmem, lowcpu]

@@ -1,0 +1,88 @@
+__merge__: ../../api/comp_metric.yaml
+
+name: replicate_rank_halves
+
+info:
+  # see `run_benchmark`: which outputs and datasets it is run on
+  supports_supervised: true
+  requires_splits: true
+  metrics:
+    - name: replicate_rank_halves
+      label: Replicate rank (held-out halves)
+      summary: "How near the representations of two samples of the same donor and label are, among samples of the same label of other donors."
+      description: |
+        Some donors have several samples of the same label, such as replicates or regions
+        of the same tumor, or biopsies at several time points. A representation that
+        captures the donor's biology puts them near each other, beyond what the label
+        explains.
+
+        Each pair of samples of the same donor (or replicate group) and label is of a kind,
+        from the solution's `.obs["replicate_group"]` (the donor and the time point),
+        `.obs["replicate_region"]` (e.g. the core or border of a tumor), `.obs["batch"]` and
+        `.obs["assay"]`: `serial` (different time points), `cross_study_or_assay` (different
+        datasets or assays), `core_vs_border`, `same_region`, or `other` (e.g. a sample that
+        may be normal tissue).
+
+        In each held-out half of the solution's splits, the representations are
+        preprocessed as for every metric, fitted on the half. For each ordered pair of
+        samples in the half, the partner is ranked by Euclidean distance among the partner
+        and the samples of the same label of other donors: 1 - U / (N - 1), with N those
+        candidates and U the number nearer than the partner (ties count half). 1 means the
+        partner is always the nearest, 0.5 is chance. The score is the mean over the pairs
+        of `same_region` if there are at least `--min_pairs` of them in a half on average,
+        otherwise of `core_vs_border`, otherwise of all pairs (`headline_type`); then over
+        the splits. Not applicable to a dataset without such pairs.
+
+        Extra fields, for each kind: the score, the same with the candidates restricted to
+        the study of the sample, the rate at which the partner is the nearest, the number of
+        pairs, and the median distance between partners, also as a ratio to the median
+        distance between samples of the same label of different donors (`distance_ratio`).
+        With `split_half_ratio_same_label` of `split_half_rank_halves`, the ratios show
+        whether the distances follow the expected order: split halves < same region < core
+        and border < serial < other donors with the same label (1).
+      references:
+        bibtex:
+          - |
+            @misc{openproblems2026samplerepresentations,
+              title = {Foundation model sample representations: an OpenProblems task},
+              author = {{OpenProblems contributors}},
+              year = {2026},
+              howpublished = {\url{https://github.com/openproblems-bio/task_spatial_foundation_models}},
+              note = {The metric is defined in this task}
+            }
+      min: 0
+      max: 1
+      maximize: true
+      role: diagnostic
+
+arguments:
+  - name: "--min_pairs"
+    type: integer
+    default: 10
+    description: The number of pairs of a kind per held-out half, on average, for it to be the headline score.
+  - name: "--replicate_group"
+    type: string
+    description: |
+      The column of the solution's `.obs` with the groups of samples to compare. By default,
+      `replicate_group` (or the donor, if the solution has none).
+    info:
+      # the test dataset has no donor with two samples
+      test_default: label
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/utils/evaluation.py
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+    setup:
+      - type: python
+        packages: scikit-learn
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [lowtime, lowmem, lowcpu]

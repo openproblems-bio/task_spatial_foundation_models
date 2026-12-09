@@ -103,6 +103,9 @@ output = ad.AnnData(
     "dataset_id": embedding.uns["dataset_id"],
     "normalization_id": embedding.uns["normalization_id"],
     "method_id": embedding.uns["method_id"],
+    # coordinates, whose scale carries the distances between the samples: the metrics
+    # only center them
+    "representation_kind": "coordinates",
     "aggregation_id": meta["name"],
   },
 )

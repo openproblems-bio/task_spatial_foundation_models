@@ -1,0 +1,100 @@
+__merge__: ../../api/comp_aggregation.yaml
+
+name: mil_mean
+label: MIL mean
+summary: "Multiple instance learning with mean pooling: AB-MIL without the attention, the like-for-like control for it."
+description: |
+  The same network, standardization, training and early stopping as `abmil` (the shared
+  module `src/utils/mil.py`), with the gated attention replaced by the mean of the cell
+  embeddings of a sample: a linear classifier of the mean embedding, trained on the
+  labels. The difference with `abmil` is what the attention adds.
+
+  Unlike the other aggregations, it learns from the labels, so it never embeds a sample
+  it was trained on:
+
+  * for each split of the solution into halves (the donors split into two halves,
+    stratified by label, `.uns["split_repeats"]` times), a model is trained on one half
+    and embeds the other, held-out half: `.uns["splits"]` keeps the held-out samples,
+    their embeddings and predicted labels, for the metrics of the halves;
+  * for each fold of the solution's cross-validation (`.uns["cv_repeats"]` repeats), a
+    model is trained on the other folds and predicts the fold: `.uns["cv_splits"]` keeps
+    the held-out samples and the probability of each label (in the order of
+    `.uns["labels"]`), which `balanced_accuracy` scores.
+
+  As the format needs one representation per sample, `.obsm["X_emb"]` is the mean
+  predicted probability of each label over the halves in which the sample was held out;
+  no metric uses it.
+
+  Each embedding dimension is standardized with the cells of the training samples. At
+  most `--max_cells` random cells of a sample are used in each training step, and the
+  loss weighs the labels equally. A fifth of the training donors is held out for
+  validation: training stops after `--patience` epochs without a lower validation loss
+  (at most `--max_epochs`), and keeps the weights with the lowest.
+references:
+  doi:
+    - 10.48550/arXiv.1802.04712
+
+info:
+  # see `run_benchmark`: it learns from the labels, so it gets the solution, and only
+  # the metrics that support it are run on its output
+  supervised: true
+
+arguments:
+  - name: "--input_solution"
+    __merge__: ../../api/file_solution.yaml
+    required: true
+    direction: input
+  - name: "--max_epochs"
+    type: integer
+    default: 100
+    description: The maximum number of passes over the training samples.
+  - name: "--patience"
+    type: integer
+    default: 10
+    description: |
+      Training stops after this many epochs without a lower loss on the validation donors,
+      and keeps the weights with the lowest.
+  - name: "--validation_fraction"
+    type: double
+    default: 0.2
+    description: |
+      The fraction of the training donors (grouped by donor, stratified by label) whose
+      loss decides when training stops.
+  - name: "--max_cells"
+    type: integer
+    default: 1000
+    description: The maximum number of random cells of a sample in a training step.
+  - name: "--hidden_dim"
+    type: integer
+    default: 128
+    description: "Not used: mean pooling has no attention network."
+  - name: "--learning_rate"
+    type: double
+    default: 0.0005
+    description: Learning rate of the Adam optimizer.
+  - name: "--weight_decay"
+    type: double
+    default: 0.0001
+    description: Weight decay of the Adam optimizer.
+  - name: "--seed"
+    type: integer
+    default: 0
+    description: A seed for the validation donors, the cells drawn and the initial weights.
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/utils/mil.py
+
+engines:
+  - type: docker
+    image: openproblems/base_pytorch_nvidia:1
+    setup:
+      - type: python
+        packages: [scikit-learn]
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [hightime, midmem, midcpu, gpu]
