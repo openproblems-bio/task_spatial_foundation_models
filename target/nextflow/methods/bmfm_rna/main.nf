@@ -3412,7 +3412,7 @@ meta = [
     "engine" : "docker",
     "output" : "target/nextflow/methods/bmfm_rna",
     "viash_version" : "0.9.7",
-    "git_commit" : "3254c91213368f7c01f88e2d65c9caf56f4a7a70",
+    "git_commit" : "0e3771ec969a355d03e84c3cda5a2acfc291d76e",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_foundation_models"
   },
   "package_config" : {

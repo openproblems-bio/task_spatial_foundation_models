@@ -174,7 +174,10 @@ description: "For each cell type, the embeddings of the cells of that type in a 
   \ mean embedding of that cell type over\nall cells of the dataset takes its place,\
   \ so that the missing cell type is visible\nonly in the proportions. The cell types\
   \ are those in `.obs[\"cell_type\"]` of the\ndataset. The representation has (number\
-  \ of dimensions + 1) x number of cell types\ndimensions.\n"
+  \ of dimensions + 1) x number of cell types\ndimensions.\n\nOn the cell type pseudobulk\
+  \ input, where each row is a cell type of a sample, each\nrow counts as the number\
+  \ of cells it sums (`.obs[\"n_cells\"]`), so that the\nproportions are those of\
+  \ the cells.\n"
 test_resources:
 - type: "python_script"
   path: "run_and_check_output.py"
@@ -257,7 +260,7 @@ build_info:
   output: "target/executable/aggregations/cell_type_mean_proportions"
   executable: "target/executable/aggregations/cell_type_mean_proportions/cell_type_mean_proportions"
   viash_version: "0.9.7"
-  git_commit: "3254c91213368f7c01f88e2d65c9caf56f4a7a70"
+  git_commit: "0e3771ec969a355d03e84c3cda5a2acfc291d76e"
   git_remote: "https://github.com/openproblems-bio/task_spatial_foundation_models"
 package_config:
   name: "task_spatial_foundation_models"

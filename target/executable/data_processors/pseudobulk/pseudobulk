@@ -451,9 +451,9 @@ ENV OPENBLAS_NUM_THREADS=4
 ENV MKL_NUM_THREADS=4
 ENV NUMBA_NUM_THREADS=4
 LABEL org.opencontainers.image.description="Companion container for running component data_processors pseudobulk"
-LABEL org.opencontainers.image.created="2026-12-09T10:55:53Z"
+LABEL org.opencontainers.image.created="2026-12-09T11:06:44Z"
 LABEL org.opencontainers.image.source="https://github.com/openproblems-bio/task_spatial_foundation_models"
-LABEL org.opencontainers.image.revision="3254c91213368f7c01f88e2d65c9caf56f4a7a70"
+LABEL org.opencontainers.image.revision="0e3771ec969a355d03e84c3cda5a2acfc291d76e"
 LABEL org.opencontainers.image.version="build_main"
 
 VIASHDOCKER
@@ -573,18 +573,22 @@ VIASH_DOCKER_RUN_ARGS=(-i --rm)
 function ViashHelp {
   echo "pseudobulk build_main"
   echo ""
-  echo "Turns a dataset into its pseudobulk version, with the same format: one profile"
-  echo "per"
-  echo "sample, the sum of the counts of the cells of that sample, normalized to log"
-  echo "CP10k."
-  echo "\`run_benchmark\` runs every method on it as well, as a second input next to the"
-  echo "cells, so that e.g. PCA on it gives a pseudobulk + PCA baseline. As each sample"
-  echo "is"
-  echo "a single profile, its embedding is already the representation of the sample."
+  echo "Turns a dataset into a pseudobulk version, with the same format: one profile per"
+  echo "sample, or with \`--by_cell_type\` one per cell type in each sample, the sum of"
+  echo "the"
+  echo "counts of its cells, normalized to log CP10k. \`run_benchmark\` runs every method"
+  echo "on"
+  echo "both as well, as inputs next to the cells, so that e.g. PCA on the pseudobulk"
+  echo "gives"
+  echo "a pseudobulk + PCA baseline, and a foundation model embeds the cell types of a"
+  echo "sample before they are aggregated."
   echo ""
   echo "The genes and their \`.var\` columns, such as the highly variable genes, are those"
   echo "of"
-  echo "the dataset. \`.obs[\"cell_type\"]\` is \`pseudobulk\` for every profile."
+  echo "the dataset. A profile has the \`.obs\` columns \`sample_id\`, \`cell_type\`"
+  echo "(\`pseudobulk\`"
+  echo "for the profiles of whole samples), \`batch\`, \`assay\` if the dataset has it, and"
+  echo "\`n_cells\`, the number of cells it sums."
   echo ""
   echo "Arguments:"
   echo "    --input"
@@ -596,6 +600,18 @@ function ViashHelp {
   echo "        type: file, required parameter, output, file must exist"
   echo "        example:"
   echo "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/dataset.anndata.zarr"
+  echo ""
+  echo "    --by_cell_type"
+  echo "        type: boolean"
+  echo "        default: false"
+  echo "        Make one profile per cell type in each sample, instead of one per"
+  echo "        sample."
+  echo ""
+  echo "    --min_cells"
+  echo "        type: integer"
+  echo "        default: 10"
+  echo "        With \`--by_cell_type\`, the minimum number of cells of a cell type in a"
+  echo "        sample for it to get a profile."
   echo ""
   echo "Viash built in Computational Requirements:"
   echo "    ---cpus=INT"
@@ -667,6 +683,28 @@ while [[ $# -gt 0 ]]; do
         --output=*)
             [ -n "$VIASH_PAR_OUTPUT" ] && ViashError Bad arguments for option \'--output=*\': \'$VIASH_PAR_OUTPUT\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
             VIASH_PAR_OUTPUT=$(ViashRemoveFlags "$1")
+            shift 1
+            ;;
+        --by_cell_type)
+            [ -n "$VIASH_PAR_BY_CELL_TYPE" ] && ViashError Bad arguments for option \'--by_cell_type\': \'$VIASH_PAR_BY_CELL_TYPE\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
+            VIASH_PAR_BY_CELL_TYPE="$2"
+            [ $# -lt 2 ] && ViashError Not enough arguments passed to --by_cell_type. Use "--help" to get more information on the parameters. && exit 1
+            shift 2
+            ;;
+        --by_cell_type=*)
+            [ -n "$VIASH_PAR_BY_CELL_TYPE" ] && ViashError Bad arguments for option \'--by_cell_type=*\': \'$VIASH_PAR_BY_CELL_TYPE\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
+            VIASH_PAR_BY_CELL_TYPE=$(ViashRemoveFlags "$1")
+            shift 1
+            ;;
+        --min_cells)
+            [ -n "$VIASH_PAR_MIN_CELLS" ] && ViashError Bad arguments for option \'--min_cells\': \'$VIASH_PAR_MIN_CELLS\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
+            VIASH_PAR_MIN_CELLS="$2"
+            [ $# -lt 2 ] && ViashError Not enough arguments passed to --min_cells. Use "--help" to get more information on the parameters. && exit 1
+            shift 2
+            ;;
+        --min_cells=*)
+            [ -n "$VIASH_PAR_MIN_CELLS" ] && ViashError Bad arguments for option \'--min_cells=*\': \'$VIASH_PAR_MIN_CELLS\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
+            VIASH_PAR_MIN_CELLS=$(ViashRemoveFlags "$1")
             shift 1
             ;;
         ---engine)
@@ -872,6 +910,14 @@ if [ -z ${VIASH_META_TEMP_DIR+x} ]; then
   exit 1
 fi
 
+# filling in defaults
+if [ -z ${VIASH_PAR_BY_CELL_TYPE+x} ]; then
+  VIASH_PAR_BY_CELL_TYPE="false"
+fi
+if [ -z ${VIASH_PAR_MIN_CELLS+x} ]; then
+  VIASH_PAR_MIN_CELLS="10"
+fi
+
 # check whether required files exist
 if [ ! -z "$VIASH_PAR_INPUT" ] && [ ! -e "$VIASH_PAR_INPUT" ]; then
   ViashError "Input file '$VIASH_PAR_INPUT' does not exist."
@@ -879,6 +925,18 @@ if [ ! -z "$VIASH_PAR_INPUT" ] && [ ! -e "$VIASH_PAR_INPUT" ]; then
 fi
 
 # check whether parameters values are of the right type
+if [[ -n "$VIASH_PAR_BY_CELL_TYPE" ]]; then
+  if ! [[ "$VIASH_PAR_BY_CELL_TYPE" =~ ^(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO)$ ]]; then
+    ViashError '--by_cell_type' has to be a boolean. Use "--help" to get more information on the parameters.
+    exit 1
+  fi
+fi
+if [[ -n "$VIASH_PAR_MIN_CELLS" ]]; then
+  if ! [[ "$VIASH_PAR_MIN_CELLS" =~ ^[-+]?[0-9]+$ ]]; then
+    ViashError '--min_cells' has to be an integer. Use "--help" to get more information on the parameters.
+    exit 1
+  fi
+fi
 if [[ -n "$VIASH_META_CPUS" ]]; then
   if ! [[ "$VIASH_META_CPUS" =~ ^[-+]?[0-9]+$ ]]; then
     ViashError 'cpus' has to be an integer. Use "--help" to get more information on the parameters.
@@ -1045,7 +1103,9 @@ import scipy.sparse as sp
 # The following code has been auto-generated by Viash.
 par = {
   'input': $( if [ ! -z ${VIASH_PAR_INPUT+x} ]; then echo "r'${VIASH_PAR_INPUT//\'/\'\"\'\"r\'}'"; else echo None; fi ),
-  'output': $( if [ ! -z ${VIASH_PAR_OUTPUT+x} ]; then echo "r'${VIASH_PAR_OUTPUT//\'/\'\"\'\"r\'}'"; else echo None; fi )
+  'output': $( if [ ! -z ${VIASH_PAR_OUTPUT+x} ]; then echo "r'${VIASH_PAR_OUTPUT//\'/\'\"\'\"r\'}'"; else echo None; fi ),
+  'by_cell_type': $( if [ ! -z ${VIASH_PAR_BY_CELL_TYPE+x} ]; then echo "r'${VIASH_PAR_BY_CELL_TYPE//\'/\'\"\'\"r\'}'.lower() == 'true'"; else echo None; fi ),
+  'min_cells': $( if [ ! -z ${VIASH_PAR_MIN_CELLS+x} ]; then echo "int(r'${VIASH_PAR_MIN_CELLS//\'/\'\"\'\"r\'}')"; else echo None; fi )
 }
 meta = {
   'name': $( if [ ! -z ${VIASH_META_NAME+x} ]; then echo "r'${VIASH_META_NAME//\'/\'\"\'\"r\'}'"; else echo None; fi ),
@@ -1077,17 +1137,47 @@ print(">> Read input", flush=True)
 adata = ad.read_zarr(par["input"])
 print(adata, flush=True)
 
-print(">> Sum the counts of the cells of each sample", flush=True)
-codes, samples = pd.factorize(adata.obs["sample_id"].astype(str), sort=True)
+# the columns a profile keeps: of its sample and cell type, and the others joined with
+# "+" in the rare case that its cells differ
+cells = pd.DataFrame(
+  {
+    "sample_id": adata.obs["sample_id"].astype(str).to_numpy(),
+    "cell_type": adata.obs["cell_type"].astype(str).to_numpy() if par["by_cell_type"] else "pseudobulk",
+    "batch": adata.obs["batch"].astype(str).to_numpy(),
+  }
+)
+if "assay" in adata.obs:
+  cells["assay"] = adata.obs["assay"].astype(str).to_numpy()
+
+if par["by_cell_type"]:
+  print(f">> Sum the counts of the cells of each cell type in each sample, if it has at least {par['min_cells']}", flush=True)
+  group = cells["sample_id"] + "|" + cells["cell_type"]
+else:
+  print(">> Sum the counts of the cells of each sample", flush=True)
+  group = cells["sample_id"]
+codes, groups = pd.factorize(group, sort=True)
+n_cells = np.bincount(codes, minlength=len(groups))
+kept = n_cells >= (par["min_cells"] if par["by_cell_type"] else 1)
+print(f"{kept.sum()} of {len(groups)} profiles, from {n_cells[kept].min()} to {n_cells[kept].max()} cells each", flush=True)
+
+profiles = (
+  cells.assign(group=codes)
+  .groupby("group")
+  .agg(lambda values: "+".join(sorted(set(values))))
+  .reindex(np.flatnonzero(kept))
+)
+profiles["n_cells"] = n_cells[kept]
+profiles.index = pd.Index(groups[kept])
+
+# one row per profile, with a 1 for each of its cells
+cell_kept = kept[codes]
+new_code = np.cumsum(kept) - 1
 counts_in = adata.layers["counts"]
-# one row per sample, with a 1 for each of its cells
 membership = sp.csr_matrix(
-  (np.ones(adata.n_obs, dtype=counts_in.dtype), (codes, np.arange(adata.n_obs))),
-  shape=(len(samples), adata.n_obs),
+  (np.ones(cell_kept.sum(), dtype=counts_in.dtype), (new_code[codes[cell_kept]], np.flatnonzero(cell_kept))),
+  shape=(kept.sum(), adata.n_obs),
 )
 counts = sp.csr_matrix(membership @ counts_in)
-n_cells = np.bincount(codes, minlength=len(samples))
-print(f"{len(samples)} samples, from {n_cells.min()} to {n_cells.max()} cells each", flush=True)
 
 print(">> Normalize to log CP10k", flush=True)
 library_size = np.asarray(counts.sum(axis=1)).ravel()
@@ -1095,25 +1185,9 @@ normalized = sp.diags(1e4 / library_size) @ counts.astype(np.float64)
 normalized = sp.csr_matrix(normalized)
 normalized.data = np.log1p(normalized.data)
 
-# the batch of each sample, joined with "+" in the rare case that its cells differ
-batch = (
-  adata.obs.assign(sample=adata.obs["sample_id"].astype(str), batch=adata.obs["batch"].astype(str))
-  .groupby("sample", observed=True)["batch"]
-  .agg(lambda values: "+".join(sorted(set(values))))
-  .reindex(samples)
-)
-
 print(">> Write output", flush=True)
 output = ad.AnnData(
-  obs=pd.DataFrame(
-    {
-      "sample_id": samples,
-      "batch": batch.to_numpy(),
-      "cell_type": "pseudobulk",
-      "n_cells": n_cells,
-    },
-    index=pd.Index(samples),
-  ),
+  obs=profiles,
   var=adata.var.copy(),
   layers={"counts": counts, "normalized": normalized},
   uns=dict(adata.uns),

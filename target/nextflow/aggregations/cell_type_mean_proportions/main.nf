@@ -3273,7 +3273,7 @@ meta = [
   ],
   "label" : "Cell type mean and proportions",
   "summary" : "Each sample is represented by the mean embedding of each of its cell types, and by its cell type proportions.",
-  "description" : "For each cell type, the embeddings of the cells of that type in a sample are\naveraged. The representation of a sample is these means, one after the other,\nfollowed by the fraction of its cells of each cell type. Unlike the mean over all\ncells, it separates a change in the cells of a cell type from a change in how many\ncells of that type a sample has.\n\nIf a sample has no cells of a cell type, the mean embedding of that cell type over\nall cells of the dataset takes its place, so that the missing cell type is visible\nonly in the proportions. The cell types are those in `.obs[\\"cell_type\\"]` of the\ndataset. The representation has (number of dimensions + 1) x number of cell types\ndimensions.\n",
+  "description" : "For each cell type, the embeddings of the cells of that type in a sample are\naveraged. The representation of a sample is these means, one after the other,\nfollowed by the fraction of its cells of each cell type. Unlike the mean over all\ncells, it separates a change in the cells of a cell type from a change in how many\ncells of that type a sample has.\n\nIf a sample has no cells of a cell type, the mean embedding of that cell type over\nall cells of the dataset takes its place, so that the missing cell type is visible\nonly in the proportions. The cell types are those in `.obs[\\"cell_type\\"]` of the\ndataset. The representation has (number of dimensions + 1) x number of cell types\ndimensions.\n\nOn the cell type pseudobulk input, where each row is a cell type of a sample, each\nrow counts as the number of cells it sums (`.obs[\\"n_cells\\"]`), so that the\nproportions are those of the cells.\n",
   "test_resources" : [
     {
       "type" : "python_script",
@@ -3379,7 +3379,7 @@ meta = [
     "engine" : "docker",
     "output" : "target/nextflow/aggregations/cell_type_mean_proportions",
     "viash_version" : "0.9.7",
-    "git_commit" : "3254c91213368f7c01f88e2d65c9caf56f4a7a70",
+    "git_commit" : "0e3771ec969a355d03e84c3cda5a2acfc291d76e",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_foundation_models"
   },
   "package_config" : {
@@ -3514,15 +3514,18 @@ type_codes, cell_types = pd.factorize(dataset.obs["cell_type"].astype(str), sort
 X = np.asarray(embedding.obsm["X_emb"], dtype=np.float64)
 n_samples, n_types, n_dims = len(samples), len(cell_types), X.shape[1]
 
+# on a pseudobulk input, each row sums \\`n_cells\\` cells, and counts that many times
+weights = dataset.obs["n_cells"].to_numpy(dtype=np.float64) if "n_cells" in dataset.obs else np.ones(len(X))
+
 sums = np.zeros((n_samples, n_types, n_dims))
-np.add.at(sums, (codes, type_codes), X)
+np.add.at(sums, (codes, type_codes), X * weights[:, None])
 counts = np.zeros((n_samples, n_types))
-np.add.at(counts, (codes, type_codes), 1)
+np.add.at(counts, (codes, type_codes), weights)
 
 # a cell type that a sample lacks gets the mean of that cell type over all cells
 type_means = np.zeros((n_types, n_dims))
-np.add.at(type_means, type_codes, X)
-type_means /= np.bincount(type_codes, minlength=n_types)[:, None]
+np.add.at(type_means, type_codes, X * weights[:, None])
+type_means /= np.bincount(type_codes, weights=weights, minlength=n_types)[:, None]
 means = np.where(
   counts[:, :, None] > 0,
   sums / np.maximum(counts, 1)[:, :, None],

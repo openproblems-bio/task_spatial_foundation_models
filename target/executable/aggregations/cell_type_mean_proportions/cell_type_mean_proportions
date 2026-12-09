@@ -451,9 +451,9 @@ ENV OPENBLAS_NUM_THREADS=4
 ENV MKL_NUM_THREADS=4
 ENV NUMBA_NUM_THREADS=4
 LABEL org.opencontainers.image.description="Companion container for running component aggregations cell_type_mean_proportions"
-LABEL org.opencontainers.image.created="2026-12-09T10:55:52Z"
+LABEL org.opencontainers.image.created="2026-12-09T11:06:44Z"
 LABEL org.opencontainers.image.source="https://github.com/openproblems-bio/task_spatial_foundation_models"
-LABEL org.opencontainers.image.revision="3254c91213368f7c01f88e2d65c9caf56f4a7a70"
+LABEL org.opencontainers.image.revision="0e3771ec969a355d03e84c3cda5a2acfc291d76e"
 LABEL org.opencontainers.image.version="build_main"
 
 VIASHDOCKER
@@ -589,6 +589,11 @@ function ViashHelp {
   echo "dataset. The representation has (number of dimensions + 1) x number of cell"
   echo "types"
   echo "dimensions."
+  echo ""
+  echo "On the cell type pseudobulk input, where each row is a cell type of a sample,"
+  echo "each"
+  echo "row counts as the number of cells it sums (\`.obs[\"n_cells\"]\`), so that the"
+  echo "proportions are those of the cells."
   echo ""
   echo "Arguments:"
   echo "    --input_dataset"
@@ -1117,15 +1122,18 @@ type_codes, cell_types = pd.factorize(dataset.obs["cell_type"].astype(str), sort
 X = np.asarray(embedding.obsm["X_emb"], dtype=np.float64)
 n_samples, n_types, n_dims = len(samples), len(cell_types), X.shape[1]
 
+# on a pseudobulk input, each row sums \`n_cells\` cells, and counts that many times
+weights = dataset.obs["n_cells"].to_numpy(dtype=np.float64) if "n_cells" in dataset.obs else np.ones(len(X))
+
 sums = np.zeros((n_samples, n_types, n_dims))
-np.add.at(sums, (codes, type_codes), X)
+np.add.at(sums, (codes, type_codes), X * weights[:, None])
 counts = np.zeros((n_samples, n_types))
-np.add.at(counts, (codes, type_codes), 1)
+np.add.at(counts, (codes, type_codes), weights)
 
 # a cell type that a sample lacks gets the mean of that cell type over all cells
 type_means = np.zeros((n_types, n_dims))
-np.add.at(type_means, type_codes, X)
-type_means /= np.bincount(type_codes, minlength=n_types)[:, None]
+np.add.at(type_means, type_codes, X * weights[:, None])
+type_means /= np.bincount(type_codes, weights=weights, minlength=n_types)[:, None]
 means = np.where(
   counts[:, :, None] > 0,
   sums / np.maximum(counts, 1)[:, :, None],

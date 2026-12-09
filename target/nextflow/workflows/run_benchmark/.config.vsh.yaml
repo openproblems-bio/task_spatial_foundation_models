@@ -175,10 +175,12 @@ argument_groups:
       \ of a method and an aggregation: its\n`paramset_name` is the name of the aggregation,\
       \ preceded by the name of the\nmethod's parameter set if it has one (`<paramset_name>.<aggregation_id>`).\n\
       A method run on the pseudobulk input (see `--pseudobulk`) is reported as\n`pseudobulk`\
-      \ instead of an aggregation, and a method with a single\naggregation in `info.aggregations`,\
-      \ such as a control, without one.\nThe runs of the methods themselves are not\
-      \ listed in `runs.yaml`: a method\nthat failed shows up as failed runs of its\
-      \ aggregations.\n"
+      \ instead of an aggregation (`pseudobulk.<aggregation_id>` for one\nother than\
+      \ the mean), on the cell type pseudobulk (see\n`--cell_type_pseudobulk`) as\
+      \ `cell_type_pseudobulk.<aggregation_id>`, and a\nmethod with a single aggregation\
+      \ in `info.aggregations`, such as a control,\nwithout one.\nThe runs of the\
+      \ methods themselves are not listed in `runs.yaml`: a method\nthat failed shows\
+      \ up as failed runs of its aggregations.\n"
     info: null
     default:
     - "results"
@@ -232,8 +234,23 @@ argument_groups:
     name: "--pseudobulk"
     description: "Also run every method on the pseudobulk version of each dataset\
       \ (one profile\nper sample, the sum of the counts of its cells), made by\n`data_processors/pseudobulk`.\
-      \ As each sample is then a single profile, only\nthe mean is taken as its aggregation.\
-      \ The controls, and methods with\n`info.pseudobulk: false`, are not run on it.\n"
+      \ As each sample is then a single profile, only\nthe mean and model-based aggregations\
+      \ such as pulsar are taken. The\ncontrols, and methods with `info.pseudobulk:\
+      \ false`, are not run on it.\n"
+    info: null
+    default:
+    - true
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "boolean"
+    name: "--cell_type_pseudobulk"
+    description: "Also run every method on the pseudobulk of each cell type in each\
+      \ sample\n(with at least 10 cells), made by `data_processors/pseudobulk`. The\n\
+      profiles of a sample are aggregated by their mean, and by\n`cell_type_mean_proportions`,\
+      \ with the proportions of their cells. The\ncontrols, and methods with `info.pseudobulk:\
+      \ false`, are not run on it.\n"
     info: null
     default:
     - true
@@ -285,10 +302,26 @@ argument_groups:
     multiple: true
     multiple_sep: ";"
 - name: "Aggregation filtering"
-  description: "Use these arguments to filter aggregations by name. By default, all\n\
-    aggregations are run on the output of every method. These arguments are\nmutually\
-    \ exclusive.\n"
+  description: "Use these arguments to filter aggregations by name. By default, every\n\
+    aggregation is run on the output of every method it is meant for, see\n`--aggregation_methods`.\
+    \ `--aggregations_include` and `--aggregations_exclude`\nare mutually exclusive.\n"
   arguments:
+  - type: "file"
+    name: "--aggregation_methods"
+    description: "A yaml file listing, for each aggregation, the methods whose embeddings\
+      \ it\naggregates; an aggregation that is not listed aggregates every method's.\
+      \ By\ndefault `aggregation_methods.yaml` next to this workflow, which runs the\
+      \ most\nexpensive aggregations on reference methods only, e.g.:\n\n  gloscope:\
+      \ [pca, hvg_expression, scvi, scgpt, geneformer, uce]\n\nAn aggregation that\
+      \ can only take some methods' embeddings, such as pulsar,\nlists them in its\
+      \ config (`info.methods`), which this file cannot override.\n"
+    info: null
+    must_exist: true
+    create_parent: true
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
   - type: "string"
     name: "--aggregations_include"
     description: "A list of aggregation ids to include. If specified, only these aggregations\
@@ -339,6 +372,8 @@ resources:
   entrypoint: "run_wf"
 - type: "file"
   path: "_viash.yaml"
+- type: "file"
+  path: "aggregation_methods.yaml"
 - type: "file"
   path: "helper.nf"
 info: null
@@ -508,7 +543,7 @@ build_info:
   output: "target/nextflow/workflows/run_benchmark"
   executable: "target/nextflow/workflows/run_benchmark/main.nf"
   viash_version: "0.9.7"
-  git_commit: "3254c91213368f7c01f88e2d65c9caf56f4a7a70"
+  git_commit: "0e3771ec969a355d03e84c3cda5a2acfc291d76e"
   git_remote: "https://github.com/openproblems-bio/task_spatial_foundation_models"
   dependencies:
   - "target/dependencies/github/openproblems-bio/openproblems/build/main/nextflow/utils/extract_uns_metadata"

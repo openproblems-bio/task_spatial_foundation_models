@@ -1,16 +1,19 @@
 name: pseudobulk
 namespace: data_processors
 label: Pseudobulk
-summary: "Sums the counts of the cells of each sample into one profile per sample."
+summary: "Sums the counts of the cells of each sample, or of each cell type in each sample, into one profile."
 description: |
-  Turns a dataset into its pseudobulk version, with the same format: one profile per
-  sample, the sum of the counts of the cells of that sample, normalized to log CP10k.
-  `run_benchmark` runs every method on it as well, as a second input next to the
-  cells, so that e.g. PCA on it gives a pseudobulk + PCA baseline. As each sample is
-  a single profile, its embedding is already the representation of the sample.
+  Turns a dataset into a pseudobulk version, with the same format: one profile per
+  sample, or with `--by_cell_type` one per cell type in each sample, the sum of the
+  counts of its cells, normalized to log CP10k. `run_benchmark` runs every method on
+  both as well, as inputs next to the cells, so that e.g. PCA on the pseudobulk gives
+  a pseudobulk + PCA baseline, and a foundation model embeds the cell types of a
+  sample before they are aggregated.
 
   The genes and their `.var` columns, such as the highly variable genes, are those of
-  the dataset. `.obs["cell_type"]` is `pseudobulk` for every profile.
+  the dataset. A profile has the `.obs` columns `sample_id`, `cell_type` (`pseudobulk`
+  for the profiles of whole samples), `batch`, `assay` if the dataset has it, and
+  `n_cells`, the number of cells it sums.
 
 arguments:
   - name: "--input"
@@ -21,6 +24,21 @@ arguments:
     __merge__: /src/api/file_dataset.yaml
     required: true
     direction: output
+  - name: "--by_cell_type"
+    type: boolean
+    default: false
+    description: Make one profile per cell type in each sample, instead of one per sample.
+  - name: "--min_cells"
+    type: integer
+    default: 10
+    description: With `--by_cell_type`, the minimum number of cells of a cell type in a sample for it to get a profile.
+
+info:
+  test_setup:
+    samples:
+      by_cell_type: false
+    cell_types:
+      by_cell_type: true
 
 resources:
   - type: python_script

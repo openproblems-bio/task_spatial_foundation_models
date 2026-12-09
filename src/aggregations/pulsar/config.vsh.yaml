@@ -19,6 +19,10 @@ links:
   documentation: https://github.com/snap-stanford/PULSAR#readme
   repository: https://github.com/snap-stanford/PULSAR
 
+info:
+  # see `run_benchmark`: the only methods whose embeddings this aggregation can take
+  methods: [uce]
+
 arguments:
   - name: --n_cells
     type: integer

@@ -3260,7 +3260,7 @@ meta = [
         {
           "type" : "file",
           "name" : "--output_results",
-          "description" : "A directory containing the results of the benchmark:\n\n  * `score_uns.yaml`: the scores of each combination of method and aggregation\n  * `dataset_uns.yaml`: the metadata of the datasets\n  * `method_configs.yaml`: the configs of the methods\n  * `metric_configs.yaml`: the configs of the metrics\n  * `task_info.yaml`: the task info\n  * `runs.yaml`: every run of an aggregation or metric that was attempted, with what it is, whether it succeeded, the resources it used and where its output is stored (see `--store_steps`)\n\nA result is one combination of a method and an aggregation: its\n`paramset_name` is the name of the aggregation, preceded by the name of the\nmethod's parameter set if it has one (`<paramset_name>.<aggregation_id>`).\nA method run on the pseudobulk input (see `--pseudobulk`) is reported as\n`pseudobulk` instead of an aggregation, and a method with a single\naggregation in `info.aggregations`, such as a control, without one.\nThe runs of the methods themselves are not listed in `runs.yaml`: a method\nthat failed shows up as failed runs of its aggregations.\n",
+          "description" : "A directory containing the results of the benchmark:\n\n  * `score_uns.yaml`: the scores of each combination of method and aggregation\n  * `dataset_uns.yaml`: the metadata of the datasets\n  * `method_configs.yaml`: the configs of the methods\n  * `metric_configs.yaml`: the configs of the metrics\n  * `task_info.yaml`: the task info\n  * `runs.yaml`: every run of an aggregation or metric that was attempted, with what it is, whether it succeeded, the resources it used and where its output is stored (see `--store_steps`)\n\nA result is one combination of a method and an aggregation: its\n`paramset_name` is the name of the aggregation, preceded by the name of the\nmethod's parameter set if it has one (`<paramset_name>.<aggregation_id>`).\nA method run on the pseudobulk input (see `--pseudobulk`) is reported as\n`pseudobulk` instead of an aggregation (`pseudobulk.<aggregation_id>` for one\nother than the mean), on the cell type pseudobulk (see\n`--cell_type_pseudobulk`) as `cell_type_pseudobulk.<aggregation_id>`, and a\nmethod with a single aggregation in `info.aggregations`, such as a control,\nwithout one.\nThe runs of the methods themselves are not listed in `runs.yaml`: a method\nthat failed shows up as failed runs of its aggregations.\n",
           "default" : [
             "results"
           ],
@@ -3316,7 +3316,19 @@ meta = [
         {
           "type" : "boolean",
           "name" : "--pseudobulk",
-          "description" : "Also run every method on the pseudobulk version of each dataset (one profile\nper sample, the sum of the counts of its cells), made by\n`data_processors/pseudobulk`. As each sample is then a single profile, only\nthe mean is taken as its aggregation. The controls, and methods with\n`info.pseudobulk: false`, are not run on it.\n",
+          "description" : "Also run every method on the pseudobulk version of each dataset (one profile\nper sample, the sum of the counts of its cells), made by\n`data_processors/pseudobulk`. As each sample is then a single profile, only\nthe mean and model-based aggregations such as pulsar are taken. The\ncontrols, and methods with `info.pseudobulk: false`, are not run on it.\n",
+          "default" : [
+            true
+          ],
+          "required" : false,
+          "direction" : "input",
+          "multiple" : false,
+          "multiple_sep" : ";"
+        },
+        {
+          "type" : "boolean",
+          "name" : "--cell_type_pseudobulk",
+          "description" : "Also run every method on the pseudobulk of each cell type in each sample\n(with at least 10 cells), made by `data_processors/pseudobulk`. The\nprofiles of a sample are aggregated by their mean, and by\n`cell_type_mean_proportions`, with the proportions of their cells. The\ncontrols, and methods with `info.pseudobulk: false`, are not run on it.\n",
           "default" : [
             true
           ],
@@ -3364,8 +3376,19 @@ meta = [
     },
     {
       "name" : "Aggregation filtering",
-      "description" : "Use these arguments to filter aggregations by name. By default, all\naggregations are run on the output of every method. These arguments are\nmutually exclusive.\n",
+      "description" : "Use these arguments to filter aggregations by name. By default, every\naggregation is run on the output of every method it is meant for, see\n`--aggregation_methods`. `--aggregations_include` and `--aggregations_exclude`\nare mutually exclusive.\n",
       "arguments" : [
+        {
+          "type" : "file",
+          "name" : "--aggregation_methods",
+          "description" : "A yaml file listing, for each aggregation, the methods whose embeddings it\naggregates; an aggregation that is not listed aggregates every method's. By\ndefault `aggregation_methods.yaml` next to this workflow, which runs the most\nexpensive aggregations on reference methods only, e.g.:\n\n  gloscope: [pca, hvg_expression, scvi, scgpt, geneformer, uce]\n\nAn aggregation that can only take some methods' embeddings, such as pulsar,\nlists them in its config (`info.methods`), which this file cannot override.\n",
+          "must_exist" : true,
+          "create_parent" : true,
+          "required" : false,
+          "direction" : "input",
+          "multiple" : false,
+          "multiple_sep" : ";"
+        },
         {
           "type" : "string",
           "name" : "--aggregations_include",
@@ -3421,6 +3444,10 @@ meta = [
     {
       "type" : "file",
       "path" : "/_viash.yaml"
+    },
+    {
+      "type" : "file",
+      "path" : "aggregation_methods.yaml"
     },
     {
       "type" : "file",
@@ -3728,7 +3755,7 @@ meta = [
     "engine" : "native",
     "output" : "target/nextflow/workflows/run_benchmark",
     "viash_version" : "0.9.7",
-    "git_commit" : "3254c91213368f7c01f88e2d65c9caf56f4a7a70",
+    "git_commit" : "0e3771ec969a355d03e84c3cda5a2acfc291d76e",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_foundation_models"
   },
   "package_config" : {
@@ -3937,34 +3964,41 @@ method_filter = { id, state, comp ->
     state.methods_include,
     state.methods_exclude
   )
-  // the pseudobulk input is for methods only, not for the controls, and not for
+  // the pseudobulk inputs are for methods only, not for the controls, and not for
   // methods that opt out with `info.pseudobulk: false`
-  def input_check = state.input_type != "pseudobulk" ||
+  def input_check = state.input_type == "cells" ||
     (comp.config.info.type == "method" && comp.config.info.pseudobulk != false)
 
   norm_check && paramset_check && method_check && input_check
 }
 
-// aggregations that only apply to the embedding of one method
-method_specific_aggregations = [pulsar: "uce"]
-
-// aggregations run on the pseudobulk input, where each sample is a single
-// profile: the mean (max, gem and the like would give the same vector), and
-// model-based aggregations, which still transform it, e.g. pulsar on the UCE
-// embedding of the pseudobulk
-pseudobulk_aggregations = ["mean", "pulsar"]
+// the aggregations run on the inputs other than the cells. on the pseudobulk,
+// each sample is a single profile: the mean (max, gem and the like would give
+// the same vector), and model-based aggregations, which still transform it,
+// e.g. pulsar on the UCE embedding of the pseudobulk. on the cell type
+// pseudobulk, each sample is one profile per cell type: their mean, and their
+// embeddings side by side with the cell type proportions; GloScope and MOFA need
+// the cells of a sample
+input_aggregations = [
+  pseudobulk: ["mean", "pulsar"],
+  cell_type_pseudobulk: ["mean", "cell_type_mean_proportions"]
+]
 
 // which aggregations are run on a cell embedding: the ones the user asked for,
 // skipping method-specific ones on other methods
 aggregation_filter = { id, state, comp ->
-  // a sample of the pseudobulk input is a single profile: see pseudobulk_aggregations
-  def input_check = state.input_type != "pseudobulk" || comp.config.name in pseudobulk_aggregations
+  // on a pseudobulk input, only some aggregations make sense: see input_aggregations
+  def input_check = state.input_type == "cells" || comp.config.name in input_aggregations[state.input_type]
   // a method can list the aggregations that make sense for its embedding, in
   // `info.aggregations`
   def method_check = !state.method_aggregations || comp.config.name in state.method_aggregations
-  // aggregations that only apply to the embedding of one method, e.g. pulsar
-  def required_method = method_specific_aggregations[comp.config.name]
-  def method_specific_check = required_method == null || state.method_id == required_method
+  // the only methods an aggregation can take, if it lists them in `info.methods`,
+  // e.g. pulsar only takes uce
+  def capability_check = !comp.config.info.methods || state.method_id in comp.config.info.methods
+  // the methods an aggregation runs on, if it is listed in aggregation_methods.yaml
+  // or --aggregation_methods: e.g. only reference methods for an expensive one
+  def listed_methods = state.aggregation_methods_map[comp.config.name]
+  def combination_check = listed_methods == null || state.method_id in listed_methods
   def allowed = checkItemAllowed(
     comp.config.name,
     state.aggregations_include,
@@ -3973,7 +4007,7 @@ aggregation_filter = { id, state, comp ->
     "aggregations_exclude"
   )
 
-  input_check && method_check && method_specific_check && allowed
+  input_check && method_check && capability_check && combination_check && allowed
 }
 
 // which metrics are run on a sample representation: the ones the user asked for,
@@ -3994,10 +4028,12 @@ metric_filter = { id, state, comp ->
 }
 
 // the id of a run is the chain of steps that led to it:
-// <dataset_id>/<method_id>/<paramset_name>[/pseudobulk]/<aggregation_id>/<metric_id>
+// <dataset_id>/<method_id>/<paramset_name>[/<input>]/<aggregation_id>/<metric_id>,
+// where <input> is `pseudobulk` or `cell_type_pseudobulk` if the method did not
+// embed the cells
 method_run_id = { id, state, comp ->
   id + "/" + comp.config.name + "/" + (state.paramset_name ?: "default") +
-    (state.input_type == "pseudobulk" ? "/pseudobulk" : "")
+    (state.input_type == "cells" ? "" : "/" + state.input_type)
 }
 aggregation_run_id = { id, state, comp ->
   id + "/" + comp.config.name
@@ -4012,18 +4048,19 @@ metric_run_id = { id, state, comp ->
 // paramset if it has one, and its id added to the method's paramset arguments.
 // a method run on the pseudobulk input is reported as `pseudobulk` instead, as
 // the mean of the single profile of each sample is that profile; another
-// aggregation of it, such as pulsar, as `pseudobulk.<aggregation>`. a method
-// with a single aggregation in `info.aggregations`, such as a control or a
-// baseline, is reported without it, as it has no choice of aggregation.
+// aggregation of it, such as pulsar, as `pseudobulk.<aggregation>`. on the cell
+// type pseudobulk, as `cell_type_pseudobulk.<aggregation>`. a method with a
+// single aggregation in `info.aggregations`, such as a control or a baseline, is
+// reported without it, as it has no choice of aggregation.
 boolean hasSingleAggregation(String inputType, List methodAggregations) {
-  inputType != "pseudobulk" && methodAggregations?.size() == 1
+  inputType == "cells" && methodAggregations?.size() == 1
 }
 String resultParamsetName(String methodParamsetName, String aggregationId, String inputType, List methodAggregations) {
   if (hasSingleAggregation(inputType, methodAggregations)) {
     return methodParamsetName
   }
-  def name = inputType != "pseudobulk" ? aggregationId :
-    aggregationId == "mean" ? "pseudobulk" : "pseudobulk." + aggregationId
+  def name = inputType == "cells" ? aggregationId :
+    inputType == "pseudobulk" && aggregationId == "mean" ? "pseudobulk" : inputType + "." + aggregationId
   methodParamsetName ? methodParamsetName + "." + name : name
 }
 Map resultParamset(Map methodParamset, String aggregationId, String inputType, List methodAggregations) {
@@ -4031,7 +4068,7 @@ Map resultParamset(Map methodParamset, String aggregationId, String inputType, L
     return methodParamset
   }
   def paramset = (methodParamset ?: [:]) + [aggregation: aggregationId]
-  inputType == "pseudobulk" ? paramset + [input: "pseudobulk"] : paramset
+  inputType == "cells" ? paramset : paramset + [input: inputType]
 }
 
 // the runs of a step that will be attempted: one per component that passes the
@@ -4063,7 +4100,8 @@ def attemptedRuns(ch, String step, List components, Closure filter, Closure run_
           normalization_id: state.dataset_uns.normalization_id,
           method_id: state.method_id,
           aggregation_id: aggregation_id,
-          // what the method embedded: `cells`, or `pseudobulk` (one profile per sample)
+          // what the method embedded: `cells`, `pseudobulk` (one profile per sample)
+          // or `cell_type_pseudobulk` (one profile per cell type in each sample)
           input: state.input_type,
           paramset_name: resultParamsetName(state.paramset_name, aggregation_id, state.input_type, state.method_aggregations),
           paramset: resultParamset(state.paramset, aggregation_id, state.input_type, state.method_aggregations),
@@ -4108,9 +4146,10 @@ workflow run_wf {
    * EXTRACT DATASET METADATA *
    ****************************/
   dataset_ch = input_ch
-    // store join id
+    // store join id, and the methods each aggregation runs on
     | map{ id, state ->
-      [id, state + ["_meta": [join_id: id]]]
+      def aggregation_methods = state.aggregation_methods ?: meta.resources_dir.resolve("aggregation_methods.yaml")
+      [id, state + ["_meta": [join_id: id], aggregation_methods_map: readYaml(aggregation_methods) ?: [:]]]
     }
 
     // extract the dataset metadata
@@ -4135,6 +4174,14 @@ workflow run_wf {
       toState: [pseudobulk_dataset: "output"]
     )
 
+    // and one per cell type in each sample
+    | pseudobulk.run(
+      key: "pseudobulk_by_cell_type",
+      runIf: { id, state -> state.cell_type_pseudobulk },
+      fromState: { id, state -> [input: state.input_dataset, by_cell_type: true] },
+      toState: [cell_type_pseudobulk_dataset: "output"]
+    )
+
     // expand the channel so parameterised methods run once per paramset.
     // the paramsets are read from the --paramsets file if provided, and
     // default to the method components' info.variants.
@@ -4145,11 +4192,15 @@ workflow run_wf {
       expandParamsets(id, state, method_paramsets)
     }
 
-    // and once per input: the cells of the dataset, and its pseudobulk
+    // and once per input: the cells of the dataset, its pseudobulk, and its
+    // pseudobulk per cell type
     | flatMap { id, state ->
       def inputs = [[input_type: "cells", method_input: state.input_dataset]]
       if (state.pseudobulk_dataset) {
         inputs << [input_type: "pseudobulk", method_input: state.pseudobulk_dataset]
+      }
+      if (state.cell_type_pseudobulk_dataset) {
+        inputs << [input_type: "cell_type_pseudobulk", method_input: state.cell_type_pseudobulk_dataset]
       }
       inputs.collect{ input -> [id, state + input] }
     }
