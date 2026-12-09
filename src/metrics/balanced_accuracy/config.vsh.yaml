@@ -3,45 +3,52 @@ __merge__: ../../api/comp_metric.yaml
 name: balanced_accuracy
 
 info:
+  # see `run_benchmark`: which outputs and datasets it is run on
+  supports_supervised: true
+  requires_cv: true
   metrics:
     - name: balanced_accuracy
       label: Balanced accuracy
-      summary: "How well a classifier trained on the other samples predicts the label of a sample, averaged over the labels."
+      summary: "How well a classifier trained on other studies predicts the label of a sample, averaged over the labels."
       description: |
-        The samples are split into folds with the same proportion of each label
-        (stratified cross-validation), the samples of a donor always in the same fold.
-        A logistic regression is trained on the standardized representations of the
-        samples outside a fold and predicts the
-        labels of the samples in it. The balanced accuracy is the fraction of the
-        samples of each label that is predicted correctly, averaged over the labels.
-        The cross-validation is repeated with different splits, and the score is the
-        mean balanced accuracy of the repeats.
+        The label of each sample is predicted by a classifier trained on the samples of
+        the other folds: an L2-regularized logistic regression with balanced class
+        weights, with C chosen from 0.001 to 1000 by an inner 3-fold cross-validation
+        grouped as the outer one. The balanced accuracy is the fraction of the samples of
+        each label predicted correctly, averaged over the labels; without information, it
+        is 1 / number of labels.
 
-        The classifier weighs the labels equally and has no intercept, so its
-        predictions depend only on the representations and not on how common each
-        label is. A representation without information therefore scores exactly
-        1 divided by the number of labels, e.g. 0.5 for two labels.
+        The probes are trained and tested on the cross-validation folds of the solution
+        (`.obs["cv_<r>"]`, 5 folds stratified by label and grouped by study, or by donor
+        if too few studies have every label; `.uns["cv_grouping"]`), repeated
+        `.uns["cv_repeats"]` times. Each probe is the preprocessing of every metric
+        (features that do not vary dropped, z-scored, blocks of features weighed equally,
+        projected on up to 50 principal components; see `src/utils/evaluation.py`) and a
+        model, both fitted on the training folds only. The out-of-fold predictions of a
+        repeat are pooled and scored, and the scores averaged over the repeats.
+
+        For an aggregation that learns from the labels, such as AB-MIL, the predictions of
+        its own classifier, trained on the same folds, are scored instead.
+
+        As the folds keep studies together, a probe cannot learn the label from the study
+        of a sample: the one-hot encoding of an unseen study is all zeros. So the
+        `technical_variables` control only keeps the information of the assay.
+
+        Extra fields: the macro one-vs-rest AUROC of the probabilities (pooled in the same
+        way), the balanced accuracy of each study with every label, and of each repeat and
+        fold.
       references:
-        doi: 10.48550/arXiv.2008.05756
+        doi: 10.1109/ICPR.2010.764
       min: 0
       max: 1
       maximize: true
+      role: ranked
 
 arguments:
-  - name: "--n_splits"
-    type: integer
-    default: 5
-    description: |
-      Number of folds of the cross-validation. It is lowered to the number of samples
-      of the least common label if that is smaller, but kept at least 2.
-  - name: "--n_repeats"
-    type: integer
-    default: 10
-    description: Number of times the cross-validation is repeated with different splits.
   - name: "--seed"
     type: integer
     default: 0
-    description: A seed for the splits.
+    description: A seed for the inner cross-validation.
 
 resources:
   - type: python_script

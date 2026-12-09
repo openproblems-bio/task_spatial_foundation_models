@@ -25,6 +25,6 @@ nextflow run . \
   --id cxg_mouse_pancreas_atlas \
   --input_dataset resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/dataset.anndata.zarr \
   --input_solution resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/solution.anndata.zarr \
-  --methods_include "no_information;true_label_embedding;technical_variables;pca;cell_type_proportions;hvg_expression;scvi;scgpt;geneformer" \
+  --methods_include "no_information;true_label_embedding;technical_variables;clinical_variables;pca;cell_type_proportions;hvg_expression;scvi;scgpt;geneformer" \
   --output_state state.yaml \
   --publish_dir "$publish_dir"

@@ -1,0 +1,60 @@
+__merge__: ../../api/comp_metric.yaml
+
+name: direction_probe
+
+info:
+  # see `run_benchmark`: only on datasets of paired samples, such as a normal and a
+  # tumor sample of each donor
+  requires_pairs: true
+  metrics:
+    - name: direction_probe
+      label: Direction probe
+      summary: "How well a classifier predicts the label of a donor from the change from its reference to its target sample."
+      description: |
+        On a dataset of paired samples (`.obs["pair_id"]` and `.obs["pair_role"]` of the
+        solution), such as a normal (`reference`) and a tumor (`target`) sample of each
+        donor, the change of each donor is Δ = target - reference. The label of each donor
+        is predicted from Δ as in `balanced_accuracy`: the preprocessing of every metric and
+        an L2-regularized logistic regression with balanced class weights, C chosen by an
+        inner cross-validation, all fitted on the training donors, in 5-fold
+        cross-validation over the donors, stratified by label, repeated `--n_repeats` times.
+        The score is the balanced accuracy of the pooled out-of-fold predictions, averaged
+        over the repeats.
+
+        Extra fields: the balanced accuracy from the target sample alone, on the same folds,
+        and the difference (what the reference sample adds). Not run on aggregations that
+        learn from the labels.
+      references:
+        doi: 10.1109/ICPR.2010.764
+      min: 0
+      max: 1
+      maximize: true
+      role: diagnostic
+
+arguments:
+  - name: "--n_repeats"
+    type: integer
+    default: 3
+    description: Number of times the donors are split into 5 folds.
+  - name: "--seed"
+    type: integer
+    default: 0
+    description: A seed for the folds.
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/utils/evaluation.py
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+    setup:
+      - type: python
+        packages: scikit-learn
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [lowtime, lowmem, lowcpu]

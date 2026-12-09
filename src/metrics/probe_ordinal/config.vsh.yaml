@@ -1,0 +1,71 @@
+__merge__: ../../api/comp_metric.yaml
+
+name: probe_ordinal
+
+info:
+  # see `run_benchmark`: which outputs and datasets it is run on
+  requires_cv: true
+  requires_outcomes: [ordinal]
+  metrics:
+    - name: probe_ordinal
+      label: Ordinal outcomes probe
+      summary: "How well a regression trained on other studies orders the ordinal clinical variables of the samples, such as tumor grade."
+      description: |
+        For each ordinal outcome of the solution (`.uns["outcomes"]`), a ridge regression
+        on the levels as integer codes (0 for the lowest), with its penalty chosen by
+        leave-one-out cross-validation, is trained on the other folds; its prediction is a
+        score of each sample. The out-of-fold scores of a repeat are pooled (they share the
+        scale of the codes) and scored by the ordinal C-index: over all pairs of samples
+        with different levels, 1 if their scores are ordered as their levels, 0.5 if they
+        tie, 0 otherwise. The value is 2 C - 1 minus its mean over `--n_permutations`
+        shuffles of the levels, so that 0 is chance and 1 a perfect order; averaged over
+        the repeats, then over the outcomes. Samples without a level are left out.
+
+        The probes are trained and tested on the cross-validation folds of the solution
+        (`.obs["cv_<r>"]`, 5 folds stratified by label and grouped by study, or by donor
+        if too few studies have every label; `.uns["cv_grouping"]`), repeated
+        `.uns["cv_repeats"]` times. Each probe is the preprocessing of every metric
+        (features that do not vary dropped, z-scored, blocks of features weighed equally,
+        projected on up to 50 principal components; see `src/utils/evaluation.py`) and a
+        model, both fitted on the training folds only. The out-of-fold predictions of a
+        repeat are pooled and scored, and the scores averaged over the repeats.
+
+        Extra fields, for each outcome: the raw C-index, the quadratic weighted kappa and
+        the macro-averaged mean absolute error of the scores rounded to the nearest level
+        (clipped to the levels), and the value of each repeat.
+
+        Not run on aggregations that learn from the labels.
+      references:
+        doi: 10.1016/j.patrec.2007.07.019
+      min: -1
+      max: 1
+      maximize: true
+      role: ranked
+
+arguments:
+  - name: "--n_permutations"
+    type: integer
+    default: 200
+    description: Number of shuffles of the levels in the null.
+  - name: "--seed"
+    type: integer
+    default: 0
+    description: A seed for the shuffles.
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/utils/evaluation.py
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+    setup:
+      - type: python
+        packages: scikit-learn
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [lowtime, lowmem, lowcpu]

@@ -1,0 +1,95 @@
+__merge__: ../../api/comp_metric.yaml
+
+name: map_label_within_study_halves
+
+info:
+  # see `run_benchmark`: which outputs and datasets it is run on
+  supports_supervised: true
+  requires_splits: true
+  metrics:
+    - name: map_label_within_study_halves
+      label: Label mAP@R within studies (held-out halves)
+      summary: "How well the nearest samples of other donors in the same study share the label of a sample, within held-out halves of the donors, corrected for chance."
+      description: |
+        For each sample, the samples of other donors in the same study (`.obs["study"]` of the solution) are ranked by Euclidean
+        distance, and scored by the mean average precision at R (mAP@R): with R the
+        number of those of its label, the mean over the first R of the precision at each
+        one of its label. Tied samples count with their expected value over all their
+        orders. A sample with R < 2 is skipped. The mAP@R is averaged within each label,
+        then over the labels, and corrected for chance with the mean mAP@R of
+        `--n_permutations` shuffles of the labels within each study: (mAP@R - null) / (1 - null), so that 0
+        is chance and 1 perfect.
+
+        As only samples of the same study are compared, a representation cannot score by
+        telling studies apart, even where the label is confounded with the study. On a
+        dataset of a single study, it is the same as `map_label_halves`.
+
+        The representations of the held-out half are preprocessed as for every metric
+        (features that do not vary dropped, z-scored, blocks of features weighed equally,
+        projected on up to 50 principal components; see `src/utils/evaluation.py`), fitted
+        on that half.
+        It is computed in each held-out half of the solution's splits (the donors split
+        into two halves, stratified by label, `.uns["split_repeats"]` times), and
+        averaged over the halves; the score of each half, their standard deviation and
+        the extras of each half are extra fields. For an aggregation that learns from the
+        labels, such as AB-MIL, the held-out half is embedded by the model trained on the
+        other half, and the score is flagged as `supervised`.
+
+        Extra fields: the raw mAP@R, the mean and standard deviation of the null, the
+        permutation p-value, the number of samples scored and of studies they are in, and
+        the vote of the `--n_neighbors` nearest samples of other donors in the same study,
+        scored as in SPARE (`spare_f1`).
+      references:
+        bibtex:
+          - |
+            @inproceedings{shitov2025benchmarking,
+              title = {Benchmarking Sample Representations from Single-Cell Data: Metrics for Biologically Meaningful Embeddings},
+              author = {Shitov, Vladimir and Moghareh Dehkordi, Mohammad and Luecken, Malte D},
+              booktitle = {ICLR 2025 Workshops},
+              year = {2025},
+              url = {https://openreview.net/forum?id=IoRv5afWtb}
+            }
+          - |
+            @inproceedings{musgrave2020metric,
+              title = {A Metric Learning Reality Check},
+              author = {Musgrave, Kevin and Belongie, Serge and Lim, Ser-Nam},
+              booktitle = {European Conference on Computer Vision},
+              pages = {681--699},
+              year = {2020}
+            }
+      min: -1
+      max: 1
+      maximize: true
+      role: ranked
+
+arguments:
+  - name: "--n_neighbors"
+    type: integer
+    default: 3
+    description: Number of nearest samples of other donors in the same study in the vote of `spare_f1`.
+  - name: "--n_permutations"
+    type: integer
+    default: 200
+    description: Number of shuffles of the labels within each study in the null.
+  - name: "--seed"
+    type: integer
+    default: 0
+    description: A seed for the shuffles.
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/utils/evaluation.py
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+    setup:
+      - type: python
+        packages: scikit-learn
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [lowtime, lowmem, lowcpu]

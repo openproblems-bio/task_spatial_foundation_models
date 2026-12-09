@@ -34,11 +34,53 @@ argument_groups:
         type: string
         description: "The .obs column with the donor of each sample."
         default: donor_id
+      - name: "--obs_outcomes"
+        type: string
+        multiple: true
+        description: |
+          Other sample-level variables than the label, as `name:type[:spec]` (binary,
+          nominal, continuous, ordinal with `G1<G2<G3`, or survival with
+          `time_column,event_column`), for the covariates metric, the probes and the
+          `clinical_variables` control.
+        required: false
       - name: "--obs_covariates"
         type: string
         multiple: true
-        description: "The .obs columns with other sample-level variables than the label, for knn_covariates_halves."
+        description: "As `--obs_outcomes`, with the type found automatically (continuous or nominal)."
         required: false
+      - name: "--obs_sex"
+        type: string
+        description: "The .obs column with the sex of each sample, added as a nominal outcome if present; empty to leave it out."
+        default: sex
+      - name: "--survival_clinical"
+        type: string
+        multiple: true
+        description: "The .obs columns of the clinical variables of the clinical-only survival model."
+        required: false
+      - name: "--obs_study"
+        type: string
+        description: "The .obs column with the study of each sample, which the cross-validation folds keep together."
+        default: dataset_id
+      - name: "--obs_replicate_group"
+        type: string
+        description: "The .obs column of the groups of samples that `replicate_rank_halves` expects to be near each other; by default, the donor."
+        default: donor_id
+      - name: "--obs_replicate_region"
+        type: string
+        description: "The .obs column with the region a sample was taken from, such as the core or border of a tumor."
+        required: false
+      - name: "--obs_pair_id"
+        type: string
+        description: "The .obs column that pairs samples (e.g. a normal and a tumor sample of a donor), for the directional metrics."
+        required: false
+      - name: "--obs_pair_role"
+        type: string
+        description: "The .obs column with the role of each sample in its pair: `reference` or `target`."
+        required: false
+      - name: "--ignore_applicability"
+        type: boolean
+        description: "Run every metric even if the dataset has too few donors for it; for tests only."
+        default: false
   - name: Outputs
     arguments:
       - name: "--output_dataset"

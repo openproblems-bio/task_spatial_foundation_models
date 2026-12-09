@@ -1,0 +1,62 @@
+__merge__: ../../api/comp_metric.yaml
+
+name: probe_categorical
+
+info:
+  # see `run_benchmark`: which outputs and datasets it is run on
+  requires_cv: true
+  requires_outcomes: [binary, nominal]
+  metrics:
+    - name: probe_categorical
+      label: Categorical outcomes probe
+      summary: "How well a classifier trained on other studies predicts the binary and nominal clinical variables of a sample, other than the label."
+      description: |
+        For each binary or nominal outcome of the solution other than the label
+        (`.uns["outcomes"]`), as `balanced_accuracy` for the label: the balanced accuracy
+        of an L2-regularized logistic regression with balanced class weights, with C
+        chosen by an inner cross-validation, trained on the other folds. Samples without a
+        value are left out of the training and testing of that outcome. The score is the
+        mean over the outcomes; the balanced accuracy and AUROC of each outcome are extra
+        fields. Outcomes with too few donors (`.uns["applicability"]`) are left out.
+
+        The probes are trained and tested on the cross-validation folds of the solution
+        (`.obs["cv_<r>"]`, 5 folds stratified by label and grouped by study, or by donor
+        if too few studies have every label; `.uns["cv_grouping"]`), repeated
+        `.uns["cv_repeats"]` times. Each probe is the preprocessing of every metric
+        (features that do not vary dropped, z-scored, blocks of features weighed equally,
+        projected on up to 50 principal components; see `src/utils/evaluation.py`) and a
+        model, both fitted on the training folds only. The out-of-fold predictions of a
+        repeat are pooled and scored, and the scores averaged over the repeats.
+
+        Not run on aggregations that learn from the labels: a probe on representations
+        trained for the label would not be a fair measure of the other outcomes.
+      references:
+        doi: 10.1109/ICPR.2010.764
+      min: 0
+      max: 1
+      maximize: true
+      role: ranked
+
+arguments:
+  - name: "--seed"
+    type: integer
+    default: 0
+    description: A seed for the inner cross-validation.
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/utils/evaluation.py
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+    setup:
+      - type: python
+        packages: scikit-learn
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [lowtime, lowmem, lowcpu]

@@ -6,52 +6,60 @@ info:
   # see `run_benchmark`: which outputs and datasets it is run on
   supports_supervised: true
   requires_splits: true
-  requires_covariates: true
+  requires_outcomes: [binary, nominal, ordinal, continuous]
   metrics:
     - name: knn_covariates_halves
-      label: kNN covariate prediction (held-out halves)
-      summary: "How well other sample-level variables than the label, such as tumor grade, are predicted from the nearest samples, within held-out halves of the donors."
+      label: Covariates within the label (held-out halves)
+      summary: "How well the nearest samples of other donors with the same label share the other clinical variables of a sample, within held-out halves of the donors, corrected for chance."
       description: |
-        Each covariate of a sample (other sample-level variables than the label, such as
-        the grade of a tumor) is predicted from its nearest samples of other donors: by
-        their weighted vote for a categorical covariate, scored by the macro F1 score
-        rescaled so that 0 is chance (not clipped), and by their mean for a continuous
-        one, scored by the Spearman correlation with the true values (signed). Samples
-        without a value are left out, for that covariate only. The score is the mean over
-        the covariates; the score of each is an extra field.
-        It is computed in each held-out half of the solution's splits (the donors split
-        into two halves, stratified by label, `.uns["split_repeats"]` times), and
-        averaged over the halves; the score of each half and their standard deviation
-        are extra fields. For an aggregation that learns from the labels, such as
-        AB-MIL, the held-out half is embedded by the model trained on the other half.
+        For each outcome of the solution other than the label (`.uns["outcomes"]`, except
+        survival), the samples of other donors with the same label and a value are
+        compared with each sample. Comparing within the label keeps an outcome linked to
+        the label, such as the CMS type with the MSI status, from scoring through the
+        label. By type:
+
+        * binary and nominal: the mAP@R of the value among the samples ranked by distance,
+          as in `map_label_halves`, corrected for chance with the mean mAP@R of the values
+          shuffled within each label: (mAP@R - null) / (1 - null);
+        * ordinal: the mean level (as integer codes) of the 5 nearest samples, scored by
+          2 C - 1 with the ordinal C-index, minus the mean of the same with the levels
+          shuffled within each label;
+        * continuous: the mean value of the 5 nearest samples, scored by the signed
+          Spearman correlation with the value, minus the mean of the same with the values
+          shuffled within each label.
+
+        So 0 is chance for every type. Tied samples count with their expected value over
+        all their orders; a sample with fewer than 5 samples of other donors with the same
+        label and a value is skipped (for mAP@R, one with fewer than 2 of its own value).
+        The score of a half is the mean over the outcomes, and the score the mean over the
+        halves. Outcomes with too few donors (`.uns["applicability"]`) are left out.
+
+        The representations of the held-out half are preprocessed as for every metric,
+        fitted on that half. It is computed in each held-out half of the solution's splits
+        and averaged over the halves; the score of each half and of each outcome, and the
+        extras of each, are extra fields. For an aggregation that learns from the labels,
+        such as AB-MIL, the held-out half is embedded by the model trained on the other
+        half.
       references:
-        bibtex:
-          - |
-            @inproceedings{shitov2025benchmarking,
-              title = {Benchmarking Sample Representations from Single-Cell Data: Metrics for Biologically Meaningful Embeddings},
-              author = {Shitov, Vladimir and Moghareh Dehkordi, Mohammad and Luecken, Malte D},
-              booktitle = {ICLR 2025 Workshops},
-              year = {2025},
-              url = {https://openreview.net/forum?id=IoRv5afWtb}
-            }
+        doi: 10.48550/arXiv.2003.08505
       min: -1
       max: 1
       maximize: true
+      role: diagnostic
 
 arguments:
   - name: "--n_neighbors"
     type: integer
     default: 5
-    description: Number of nearest samples of other donors that predict a sample.
-  - name: "--covariates"
-    type: string
-    multiple: true
-    description: |
-      The columns of the solution's `.obs` to predict. By default, those listed in
-      `.uns["covariates"]` of the solution.
-    info:
-      # the test dataset has none
-      test_default: label
+    description: Number of nearest samples whose mean value scores an ordinal or continuous outcome.
+  - name: "--n_permutations"
+    type: integer
+    default: 200
+    description: Number of shuffles of each outcome within each label in the null.
+  - name: "--seed"
+    type: integer
+    default: 0
+    description: A seed for the shuffles.
 
 resources:
   - type: python_script

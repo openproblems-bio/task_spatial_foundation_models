@@ -18,6 +18,52 @@ info:
           The donor of each sample. Samples of the same donor are on the same side of
           every split, and are never each other's neighbours in the metrics.
         required: false
+      - type: string
+        name: study
+        description: |
+          The study of each sample. The within-study label metric only compares samples of
+          the same study.
+        required: false
+      - type: string
+        name: cv_group
+        description: |
+          The group that the cross-validation folds keep together: the study (studies that
+          share a donor are one group), or the donor if too few studies have every label
+          (`.uns["cv_grouping"]`).
+        required: false
+      - type: string
+        name: replicate_group
+        description: |
+          The group of each sample whose samples of the same label `replicate_rank_halves`
+          expects to be near each other: by default, the donor.
+        required: false
+      - type: string
+        name: replicate_region
+        description: The region a sample was taken from, such as the core or the border of a tumor.
+        required: false
+      - type: string
+        name: pair_id
+        description: |
+          The pair of a sample, such as the donor of a normal and a tumor sample, for the
+          directional metrics; missing for a sample without a pair.
+        required: false
+      - type: string
+        name: pair_role
+        description: The role of a sample in its pair, `reference` (e.g. normal) or `target` (e.g. tumor).
+        required: false
+      - type: integer
+        name: cv_0
+        description: |
+          The cross-validation fold of each sample in repeat 0, and likewise `cv_<r>` for
+          each of the `.uns["cv_repeats"]` repeats: 5 folds stratified by label and grouped
+          by `cv_group`, for the probes and the aggregations that learn from the labels.
+        required: false
+      - type: integer
+        name: half_0
+        description: |
+          The half (0 or 1) of each sample in repeat 0 of the splits into halves, and
+          likewise `half_<r>` for each of the `.uns["split_repeats"]` repeats.
+        required: false
     uns:
       - type: string
         name: label_name
@@ -35,12 +81,28 @@ info:
         multiple: true
         required: false
       - type: string
-        name: covariates
+        name: outcomes
         description: |
-          Other sample-level variables than the label, such as the grade of a tumor, for
-          `knn_covariates_halves`. Each is a column of `.obs`, with numbers for a
-          continuous variable and categories otherwise; missing values are NA. Absent if
-          there are none.
+          Other sample-level variables than the label, such as the grade of a tumor, each a
+          column of `.obs` with the value of each sample (missing values are NA): numbers
+          for a continuous variable, ordered categories for an ordinal one, categories
+          otherwise. A survival outcome `<name>` is two columns, `<name>_time` (the
+          follow-up) and `<name>_event` (1 for an event, 0 if censored). Absent if there
+          are none.
+        multiple: true
+        required: false
+      - type: string
+        name: outcome_types
+        description: |
+          The type of each outcome, in the order of `.uns["outcomes"]`: `binary`,
+          `nominal`, `ordinal`, `continuous` or `survival`.
+        multiple: true
+        required: false
+      - type: string
+        name: survival_clinical
+        description: |
+          The columns of `.obs` with the clinical variables of the clinical-only survival
+          model of `probe_survival`. Absent if there are none.
         multiple: true
         required: false
       - type: integer
@@ -50,6 +112,34 @@ info:
           `.obs["half_<r>"]` (0 or 1) is the half of each sample in repeat r. Each half is
           held out once per repeat, for the `_halves` metrics and the aggregations that
           learn from the labels.
+        required: false
+      - type: boolean
+        name: paired
+        description: Whether the samples are paired (`.obs["pair_id"]` and `.obs["pair_role"]`).
+        required: false
+      - type: integer
+        name: cv_repeats
+        description: |
+          Number of repeats of the cross-validation: `.obs["cv_<r>"]` is the fold of each
+          sample in repeat r.
+        required: false
+      - type: integer
+        name: cv_folds
+        description: Number of folds of the cross-validation, 5 unless there are fewer groups.
+        required: false
+      - type: string
+        name: cv_grouping
+        description: What the cross-validation folds keep together, `study` or `donor`.
+        required: false
+      - type: boolean
+        name: applicability
+        description: |
+          A mapping of the thresholds of `process_dataset` to whether the dataset passes
+          them: `label_halves` (20 donors of each label), `label_within_study` (3 studies
+          with every label and 4 donors), `label_probe` (10 donors of each label in every
+          training fold) and `outcome_<name>` for each outcome (20 donors with a value, of
+          each value for a categorical one, and 50 events for survival). A metric for which
+          the dataset fails its threshold exits with code 99 (not applicable).
         required: false
       - type: string
         name: dataset_id

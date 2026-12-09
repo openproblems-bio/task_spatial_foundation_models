@@ -1,0 +1,88 @@
+__merge__: ../../api/comp_metric.yaml
+
+name: probe_survival
+
+info:
+  # see `run_benchmark`: which outputs and datasets it is run on
+  requires_cv: true
+  requires_outcomes: [survival]
+  metrics:
+    - name: probe_survival
+      label: Survival probe
+      summary: "How well a Cox model on the representations, trained on other donors, ranks the survival of donors of the same study."
+      description: |
+        For each survival outcome of the solution (`.uns["outcomes"]`, with the follow-up
+        time and the event in `.obs["<name>_time"]` and `.obs["<name>_event"]`), the
+        representations of the samples of each donor are averaged, as the outcome belongs
+        to the donor. The donors are split into 5 folds stratified by the event, repeated
+        `--n_repeats` times (whatever `.uns["cv_grouping"]` is: folds of whole studies
+        would leave too few events). A penalized Cox model (lifelines) is trained on the
+        other folds, stratified by study if there is more than one, on the representations
+        preprocessed as for every metric but projected on at most 10 principal
+        components; the penalty is chosen by an inner 3-fold cross-validation.
+
+        Each fold is scored by Uno's C (scikit-survival `concordance_index_ipcw`, with the
+        censoring estimated on the training donors), truncated at τ, the 80th percentile
+        of the follow-up times, and with pairs of donors of the same study only: the C of
+        each study, weighted by its number of comparable pairs. The score is the mean over
+        the folds and repeats, and over the outcomes; the risk scores are not pooled over
+        the folds.
+
+        With clinical variables (`.uns["survival_clinical"]`, e.g. stage and age), a
+        clinical-only Cox model and one of the clinical variables and the principal
+        components of the representation are trained on the same folds, and the score is
+        the gain of the representation: C(combined) - C(clinical).
+
+        Extra fields, for each outcome: the C of the representation, clinical and combined
+        models, Harrell's C, the cumulative/dynamic AUC at τ, the number of donors and
+        events, and τ. Outcomes with fewer than 50 events (`.uns["applicability"]`) are
+        left out.
+
+        Not run on aggregations that learn from the labels.
+      references:
+        doi: 10.1002/sim.4154
+      min: -1
+      max: 1
+      maximize: true
+      role: ranked
+
+arguments:
+  - name: "--n_repeats"
+    type: integer
+    default: 3
+    description: Number of times the donors are split into 5 folds.
+  - name: "--max_components"
+    type: integer
+    default: 10
+    description: The maximum number of principal components of a representation in a Cox model.
+  - name: "--penalizers"
+    type: double
+    multiple: true
+    default: [0.01, 0.1, 1, 10]
+    description: The penalties of the Cox model to choose from by the inner cross-validation.
+  - name: "--tau_quantile"
+    type: double
+    default: 0.8
+    description: The quantile of the follow-up times at which the C-index is truncated.
+  - name: "--seed"
+    type: integer
+    default: 0
+    description: A seed for the folds.
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/utils/evaluation.py
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+    setup:
+      - type: python
+        packages: [scikit-learn, scikit-survival, lifelines]
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [midtime, lowmem, lowcpu]
