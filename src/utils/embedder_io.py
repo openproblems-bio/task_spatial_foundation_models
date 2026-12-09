@@ -6,6 +6,7 @@ import zipfile
 
 import anndata as ad
 import numpy as np
+import pandas as pd
 
 
 def read_dataset(path):
@@ -28,7 +29,9 @@ def write_embedding(adata, embedding, method_id, path):
         f"{embedding.shape[0]} embeddings for {adata.n_obs} cells"
     )
     output = ad.AnnData(
-        obs=adata.obs[[]],
+        # plain object strings: some images (e.g. scGPT's) refuse to write the
+        # nullable string index that pandas 3 produces (e.g. in the pseudobulk input)
+        obs=pd.DataFrame(index=pd.Index(adata.obs_names.astype(str), dtype=object)),
         obsm={"X_emb": embedding},
         uns={
             "dataset_id": adata.uns["dataset_id"],
