@@ -1,0 +1,34 @@
+__merge__: ../../api/comp_control_method.yaml
+
+name: technical_variables
+label: Technical variables
+summary: "A control for batch mixing: each cell is embedded by the technical variables of its sample, such as its sequencing technology."
+description: |
+  A control that represents the samples by their technical variables only, the ones
+  in `.uns["technical_covariates"]` of the solution: each cell is embedded by the
+  one-hot encodings of the values of its sample. Samples with the same technical
+  values get the same representation, so its batch mixing score is the worst
+  possible, and marks that end of the scale. On a dataset without technical
+  variables that can be measured, every cell gets the same vector, as in
+  `no_information`.
+
+info:
+  preferred_normalization: counts
+  # a control marks one end of the scale of the scores, which needs one aggregation
+  # only. Other aggregations can add information of their own, such as the cell type
+  # proportions, and would move the control away from that end.
+  aggregations: [mean]
+
+resources:
+  - type: python_script
+    path: script.py
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [lowtime, lowmem, lowcpu]
