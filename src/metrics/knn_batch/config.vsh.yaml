@@ -12,14 +12,15 @@ info:
       summary: "How poorly the technical variables of a sample, such as its sequencing technology, are predicted from its nearest samples (SPARE's batch mixing)."
       description: |
         Each technical variable of a sample, such as its sequencing technology or its
-        source dataset, is predicted from the values of its nearest other samples, by
+        source dataset, is predicted from the values of its nearest samples of other
+        donors, by
         the Euclidean distance between their representations, each weighted by
         1 / distance. The prediction is scored by the macro F1 score, rescaled so that 0
         is the score expected by chance and 1 is a perfect prediction, and clipped to
         [0, 1]. The metric is 1 minus that score, averaged over the technical variables:
         1 if the representations do not tell the technical variables apart, 0 if they
         group the samples by them. This is the batch mixing metric of SPARE, except that
-        a sample's own value is never used to predict it.
+        a sample is never predicted from itself or from another sample of its donor.
 
         Only technical variables that can be measured are used: those for which at
         least two values have at least 2 samples each. On a dataset without such a
@@ -56,7 +57,7 @@ arguments:
 resources:
   - type: python_script
     path: script.py
-  - path: /src/utils/knn_prediction.py
+  - path: /src/utils/evaluation.py
 
 engines:
   - type: docker

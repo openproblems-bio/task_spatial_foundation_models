@@ -3061,6 +3061,12 @@ meta = [
                   "name" : "label",
                   "description" : "The sample-level variable to capture, e.g. the grade of a tumor. The rows\nare the samples, named as in `.obs[\\"sample_id\\"]` of the dataset.\n",
                   "required" : true
+                },
+                {
+                  "type" : "string",
+                  "name" : "donor_id",
+                  "description" : "The donor of each sample. Samples of the same donor are on the same side of\nevery split, and are never each other's neighbours in the metrics.\n",
+                  "required" : false
                 }
               ],
               "uns" : [
@@ -3075,6 +3081,19 @@ meta = [
                   "name" : "technical_covariates",
                   "description" : "The technical variables of the samples that can be measured, such as `assay`,\nfor the batch mixing metric. Each is a column of `.obs` with the value of each\nsample. Absent if there are none.\n",
                   "multiple" : true,
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "covariates",
+                  "description" : "Other sample-level variables than the label, such as the grade of a tumor, for\n`knn_covariates_halves`. Each is a column of `.obs`, with numbers for a\ncontinuous variable and categories otherwise; missing values are NA. Absent if\nthere are none.\n",
+                  "multiple" : true,
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "split_repeats",
+                  "description" : "Number of times the donors were split into two halves, stratified by label:\n`.obs[\\"half_<r>\\"]` (0 or 1) is the half of each sample in repeat r. Each half is\nheld out once per repeat, for the `_halves` metrics and the aggregations that\nlearn from the labels.\n",
                   "required" : false
                 },
                 {
@@ -3151,7 +3170,7 @@ meta = [
                 {
                   "type" : "double",
                   "name" : "X_emb",
-                  "description" : "The representation of each sample. The rows are the samples, named as in `.obs[\\"sample_id\\"]` of the dataset.",
+                  "description" : "The representation of each sample. The rows are the samples, named as in\n`.obs[\\"sample_id\\"]` of the dataset.\n\nAn aggregation that learns from the labels, such as AB-MIL, has one\nrepresentation per split of the solution instead, of the held-out half only, in\n`.uns[\\"splits\\"]`: for each split, `held_out` (the held-out samples),\n`embedding` (their representations, in that order) and `predictions` (the\nlabels it predicts for them). The metrics use those.\n",
                   "required" : true
                 }
               ],
@@ -3297,6 +3316,10 @@ meta = [
       "type" : "python_script",
       "path" : "script.py",
       "is_executable" : true
+    },
+    {
+      "type" : "file",
+      "path" : "/src/utils/evaluation.py"
     }
   ],
   "test_resources" : [
@@ -3322,7 +3345,7 @@ meta = [
         "name" : "balanced_accuracy",
         "label" : "Balanced accuracy",
         "summary" : "How well a classifier trained on the other samples predicts the label of a sample, averaged over the labels.",
-        "description" : "The samples are split into folds with the same proportion of each label\n(stratified cross-validation). A logistic regression is trained on the\nstandardized representations of the samples outside a fold and predicts the\nlabels of the samples in it. The balanced accuracy is the fraction of the\nsamples of each label that is predicted correctly, averaged over the labels.\nThe cross-validation is repeated with different splits, and the score is the\nmean balanced accuracy of the repeats.\n\nThe classifier weighs the labels equally and has no intercept, so its\npredictions depend only on the representations and not on how common each\nlabel is. A representation without information therefore scores exactly\n1 divided by the number of labels, e.g. 0.5 for two labels.\n",
+        "description" : "The samples are split into folds with the same proportion of each label\n(stratified cross-validation), the samples of a donor always in the same fold.\nA logistic regression is trained on the standardized representations of the\nsamples outside a fold and predicts the\nlabels of the samples in it. The balanced accuracy is the fraction of the\nsamples of each label that is predicted correctly, averaged over the labels.\nThe cross-validation is repeated with different splits, and the score is the\nmean balanced accuracy of the repeats.\n\nThe classifier weighs the labels equally and has no intercept, so its\npredictions depend only on the representations and not on how common each\nlabel is. A representation without information therefore scores exactly\n1 divided by the number of labels, e.g. 0.5 for two labels.\n",
         "references" : {
           "doi" : "10.48550/arXiv.2008.05756"
         },
@@ -3431,7 +3454,7 @@ meta = [
     "engine" : "docker",
     "output" : "target/nextflow/metrics/balanced_accuracy",
     "viash_version" : "0.9.7",
-    "git_commit" : "0e3771ec969a355d03e84c3cda5a2acfc291d76e",
+    "git_commit" : "4a8f1447896690266fa760059af524df75b0c98e",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_foundation_models"
   },
   "package_config" : {
@@ -3448,7 +3471,7 @@ meta = [
           "dest" : "resources_test/common/cxg_mouse_pancreas_atlas/dataset.anndata.zarr"
         },
         {
-          "path" : "lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0001",
+          "path" : "lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0002",
           "dest" : "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas",
           "strip_prefix" : "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/"
         },
@@ -3518,6 +3541,7 @@ def innerWorkflowFactory(args) {
 tempscript=".viash_script.py"
 cat > "$tempscript" << VIASHMAIN
 import json
+import sys
 import warnings
 
 import anndata as ad
@@ -3564,6 +3588,9 @@ dep = {
 
 ## VIASH END
 
+sys.path.append(meta["resources_dir"])
+import evaluation as ev
+
 
 def predict(X_train, y_train, X_test):
   """Predict the labels of the test samples with a classifier trained on the others."""
@@ -3595,31 +3622,33 @@ X = np.asarray(aggregated[solution.obs_names].obsm["X_emb"], dtype=np.float64)
 y = solution.obs["label"].astype(str).to_numpy()
 labels, counts = np.unique(y, return_counts=True)
 print(f"{len(y)} samples, labels: {dict(zip(labels, counts.tolist()))}", flush=True)
+
 if counts.max() < 2:
   raise ValueError("Every label has a single sample, so no label can be predicted from the other samples")
 
-# stratified folds need as many samples of each label as there are folds
-n_splits = int(min(par["n_splits"], max(2, counts.min())))
-if counts.min() < n_splits:
+# the samples of a donor are always on the same side of a split, so stratified folds need
+# as many donors of each label as there are folds
+donors = ev.donors(solution)
+donors_per_label = min(len(np.unique(donors[y == label])) for label in labels)
+n_splits = int(min(par["n_splits"], max(2, donors_per_label)))
+if donors_per_label < n_splits:
   print(
-    f"WARNING: the least common label has {counts.min()} sample(s), fewer than the "
+    f"WARNING: the least common label has {donors_per_label} donor(s), fewer than the "
     f"{n_splits} folds, so not every fold has a sample of each label",
     flush=True,
   )
   # sklearn would warn about the same for every repeat
   warnings.filterwarnings("ignore", message="The least populated class in y")
-print(f">> Cross-validate with {n_splits} folds, repeated {par['n_repeats']} times", flush=True)
-cv = sklearn.model_selection.RepeatedStratifiedKFold(
-  n_splits=n_splits, n_repeats=par["n_repeats"], random_state=par["seed"]
-)
+print(f">> Cross-validate with {n_splits} folds grouped by donor, repeated {par['n_repeats']} times", flush=True)
 
 # every repeat predicts each sample once, from the folds the sample is not in
 scores = []
-y_pred = np.empty(len(y), dtype=object)
-for i, (train, test) in enumerate(cv.split(X, y)):
-  y_pred[test] = predict(X[train], y[train], X[test])
-  if (i + 1) % n_splits == 0:
-    scores.append(sklearn.metrics.balanced_accuracy_score(y, y_pred.astype(str)))
+for repeat in range(par["n_repeats"]):
+  cv = sklearn.model_selection.StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=par["seed"] + repeat)
+  y_pred = np.empty(len(y), dtype=object)
+  for train, test in cv.split(X, y, groups=donors):
+    y_pred[test] = predict(X[train], y[train], X[test])
+  scores.append(sklearn.metrics.balanced_accuracy_score(y, y_pred.astype(str)))
 
 score = float(np.mean(scores))
 print(f"balanced accuracy: {score:.3f} (repeats: {min(scores):.3f} to {max(scores):.3f})", flush=True)

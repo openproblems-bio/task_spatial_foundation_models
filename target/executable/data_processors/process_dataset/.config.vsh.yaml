@@ -205,6 +205,12 @@ argument_groups:
             \ tumor. The rows\nare the samples, named as in `.obs[\"sample_id\"]`\
             \ of the dataset.\n"
           required: true
+        - type: "string"
+          name: "donor_id"
+          description: "The donor of each sample. Samples of the same donor are on\
+            \ the same side of\nevery split, and are never each other's neighbours\
+            \ in the metrics.\n"
+          required: false
         uns:
         - type: "string"
           name: "label_name"
@@ -218,6 +224,21 @@ argument_groups:
             \ such as `assay`,\nfor the batch mixing metric. Each is a column of `.obs`\
             \ with the value of each\nsample. Absent if there are none.\n"
           multiple: true
+          required: false
+        - type: "string"
+          name: "covariates"
+          description: "Other sample-level variables than the label, such as the grade\
+            \ of a tumor, for\n`knn_covariates_halves`. Each is a column of `.obs`,\
+            \ with numbers for a\ncontinuous variable and categories otherwise; missing\
+            \ values are NA. Absent if\nthere are none.\n"
+          multiple: true
+          required: false
+        - type: "integer"
+          name: "split_repeats"
+          description: "Number of times the donors were split into two halves, stratified\
+            \ by label:\n`.obs[\"half_<r>\"]` (0 or 1) is the half of each sample\
+            \ in repeat r. Each half is\nheld out once per repeat, for the `_halves`\
+            \ metrics and the aggregations that\nlearn from the labels.\n"
           required: false
         - type: "string"
           name: "dataset_id"
@@ -309,6 +330,52 @@ argument_groups:
     direction: "input"
     multiple: true
     multiple_sep: ";"
+  - type: "string"
+    name: "--obs_donor"
+    description: "The .obs column with the donor of each sample. Samples of the same\
+      \ donor are kept\ntogether in the splits, and are never each other's neighbours\
+      \ in the metrics. If\nit is missing, each sample is its own donor.\n"
+    info: null
+    default:
+    - "donor_id"
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "string"
+    name: "--obs_covariates"
+    description: "The .obs columns with other sample-level variables than the label,\
+      \ such as the\ngrade or stage of a tumor, for `knn_covariates_halves`. A column\
+      \ of numbers (at least 90%\nof its values; the others are missing) is continuous,\
+      \ any other categorical. Values such as \"unknown\" are missing, and a\ncategorical\
+      \ column that determines the label (a finer version of it) is skipped.\n"
+    info: null
+    required: false
+    direction: "input"
+    multiple: true
+    multiple_sep: ";"
+  - type: "integer"
+    name: "--n_split_repeats"
+    description: "Number of times the donors are split into two halves, stratified\
+      \ by label, for\nthe `_halves` metrics and the aggregations that learn from\
+      \ the labels.\n"
+    info: null
+    default:
+    - 8
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "integer"
+    name: "--split_seed"
+    description: "A seed for the halves."
+    info: null
+    default:
+    - 0
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
   - type: "integer"
     name: "--seed"
     description: "A seed for the random split of the placeholder label."
@@ -389,6 +456,11 @@ engines:
   image: "openproblems/base_python:1"
   namespace_separator: "/"
   setup:
+  - type: "python"
+    user: false
+    packages:
+    - "scikit-learn"
+    upgrade: true
   - type: "docker"
     env:
     - "ANNDATA_AUTO_SHARD_ZARR_V3=1"
@@ -405,7 +477,7 @@ build_info:
   output: "target/executable/data_processors/process_dataset"
   executable: "target/executable/data_processors/process_dataset/process_dataset"
   viash_version: "0.9.7"
-  git_commit: "0e3771ec969a355d03e84c3cda5a2acfc291d76e"
+  git_commit: "4a8f1447896690266fa760059af524df75b0c98e"
   git_remote: "https://github.com/openproblems-bio/task_spatial_foundation_models"
 package_config:
   name: "task_spatial_foundation_models"
@@ -429,7 +501,7 @@ package_config:
     test_resources:
     - path: "lamin://openproblems-bio/openproblems-staging/artifact/NcNUHGCs1hm3sYJ70005"
       dest: "resources_test/common/cxg_mouse_pancreas_atlas/dataset.anndata.zarr"
-    - path: "lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0001"
+    - path: "lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0002"
       dest: "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas"
       strip_prefix: "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/"
     - path: "lamin://openproblems-bio/openproblems-staging/artifact/86dwEfcBOtqwT7jD0002"

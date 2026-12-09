@@ -1,9 +1,11 @@
 import sys
+import warnings
 
 import anndata as ad
 import numpy as np
 import openproblems as op
 import pandas as pd
+import sklearn.model_selection
 
 ## VIASH START
 par = {
@@ -12,6 +14,10 @@ par = {
   "obs_label": None,
   "random_label": True,
   "obs_technical": ["assay", "dataset_id"],
+  "obs_donor": "donor_id",
+  "obs_covariates": None,
+  "n_split_repeats": 8,
+  "split_seed": 0,
   "seed": 123,
   "output_dataset": "dataset.anndata.zarr",
   "output_solution": "solution.anndata.zarr",
@@ -110,6 +116,68 @@ for column in par["obs_technical"] or []:
   if measurable:
     technical[column] = values
 
+MISSING = {"", "nan", "na", "none", "unknown"}
+
+
+def values_per_sample(column):
+  """The value of each sample in .obs[column], missing if absent or if its cells differ."""
+  values = (
+    pd.DataFrame({"sample": sample_id.to_numpy(), "value": adata.obs[column].astype(str).to_numpy()})
+    .groupby("sample")["value"]
+    .agg(lambda v: v.iloc[0] if v.nunique() == 1 else "")
+    .reindex(samples)
+  )
+  return values.where(~values.str.strip().str.lower().isin(MISSING))
+
+
+print(">> Find the donor of each sample", flush=True)
+if par["obs_donor"] in adata.obs:
+  donor = values_per_sample(par["obs_donor"]).fillna(pd.Series(samples, index=samples))
+else:
+  print(f"WARNING: no column {par['obs_donor']}: each sample is its own donor", flush=True)
+  donor = pd.Series(samples, index=samples)
+donor_counts = donor.value_counts()
+print(f"{len(samples)} samples from {len(donor_counts)} donors, {int((donor_counts > 1).sum())} with more than one sample", flush=True)
+
+print(">> Find the covariates of the samples", flush=True)
+covariates = {}
+for column in par["obs_covariates"] or []:
+  if column not in adata.obs or column in (par["obs_label"], par["obs_sample"], par["obs_donor"], "label"):
+    print(f"{column}: not in the dataset, or the label, sample or donor, skipped", flush=True)
+    continue
+  values = values_per_sample(column)
+  numbers = pd.to_numeric(values, errors="coerce")
+  # a column of numbers with a few other values, such as age ranges, is continuous, and
+  # those values are missing
+  if numbers.notna().sum() >= 0.9 * values.notna().sum() > 0:
+    covariates[column] = numbers
+    print(
+      f"{column}: continuous, {int(numbers.notna().sum())} samples with a value, "
+      f"{int(values.notna().sum() - numbers.notna().sum())} other values missing",
+      flush=True,
+    )
+    continue
+  # a covariate that determines the label, such as a finer version of it, is derived
+  # from the label: every value of it with at least 2 samples has a single label
+  labels_per_value = pd.DataFrame({"value": values, "label": label}).dropna().groupby("value")["label"].agg(["nunique", "size"])
+  shared = labels_per_value[labels_per_value["size"] >= 2]
+  if len(shared) >= 2 and (shared["nunique"] == 1).all():
+    print(f"{column}: determines the label, so it is derived from it, skipped", flush=True)
+    continue
+  covariates[column] = values
+  print(f"{column}: categorical, samples per value {values.value_counts().to_dict()}", flush=True)
+
+print(f">> Split the donors into two halves, stratified by label, {par['n_split_repeats']} times", flush=True)
+label_codes = pd.Categorical(label.to_numpy()).codes
+halves = np.zeros((len(samples), par["n_split_repeats"]), dtype=int)
+with warnings.catch_warnings():
+  # with few samples, a label can have fewer samples than there are halves
+  warnings.filterwarnings("ignore", message="The least populated class in y")
+  for repeat in range(par["n_split_repeats"]):
+    cv = sklearn.model_selection.StratifiedGroupKFold(n_splits=2, shuffle=True, random_state=par["split_seed"] + repeat)
+    for half, (_, test) in enumerate(cv.split(np.zeros(len(samples)), label_codes, groups=donor.to_numpy())):
+      halves[test, repeat] = half
+
 print(">> Create the dataset", flush=True)
 output_dataset = subset_h5ad_by_format(adata, config, "output_dataset")
 
@@ -122,15 +190,24 @@ output_solution = ad.AnnData(
   obs=pd.DataFrame(
     {
       "label": pd.Categorical(label.to_numpy()),
+      "donor_id": pd.Categorical(donor.to_numpy()),
       **{column: pd.Categorical(values.to_numpy()) for column, values in technical.items()},
+      **{
+        column: values.to_numpy(dtype=np.float64) if pd.api.types.is_numeric_dtype(values) else pd.Categorical(values.to_numpy())
+        for column, values in covariates.items()
+      },
+      **{f"half_{repeat}": halves[:, repeat] for repeat in range(par["n_split_repeats"])},
     },
     index=pd.Index(samples),
   ),
   uns={name: adata.uns[name] for name in solution_uns_names if name in adata.uns},
 )
 output_solution.uns["label_name"] = label_name
+output_solution.uns["split_repeats"] = par["n_split_repeats"]
 if technical:
   output_solution.uns["technical_covariates"] = list(technical)
+if covariates:
+  output_solution.uns["covariates"] = list(covariates)
 print("solution:", output_solution, flush=True)
 
 print(">> Write data", flush=True)

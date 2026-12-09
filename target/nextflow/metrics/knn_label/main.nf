@@ -3061,6 +3061,12 @@ meta = [
                   "name" : "label",
                   "description" : "The sample-level variable to capture, e.g. the grade of a tumor. The rows\nare the samples, named as in `.obs[\\"sample_id\\"]` of the dataset.\n",
                   "required" : true
+                },
+                {
+                  "type" : "string",
+                  "name" : "donor_id",
+                  "description" : "The donor of each sample. Samples of the same donor are on the same side of\nevery split, and are never each other's neighbours in the metrics.\n",
+                  "required" : false
                 }
               ],
               "uns" : [
@@ -3075,6 +3081,19 @@ meta = [
                   "name" : "technical_covariates",
                   "description" : "The technical variables of the samples that can be measured, such as `assay`,\nfor the batch mixing metric. Each is a column of `.obs` with the value of each\nsample. Absent if there are none.\n",
                   "multiple" : true,
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "covariates",
+                  "description" : "Other sample-level variables than the label, such as the grade of a tumor, for\n`knn_covariates_halves`. Each is a column of `.obs`, with numbers for a\ncontinuous variable and categories otherwise; missing values are NA. Absent if\nthere are none.\n",
+                  "multiple" : true,
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "split_repeats",
+                  "description" : "Number of times the donors were split into two halves, stratified by label:\n`.obs[\\"half_<r>\\"]` (0 or 1) is the half of each sample in repeat r. Each half is\nheld out once per repeat, for the `_halves` metrics and the aggregations that\nlearn from the labels.\n",
                   "required" : false
                 },
                 {
@@ -3151,7 +3170,7 @@ meta = [
                 {
                   "type" : "double",
                   "name" : "X_emb",
-                  "description" : "The representation of each sample. The rows are the samples, named as in `.obs[\\"sample_id\\"]` of the dataset.",
+                  "description" : "The representation of each sample. The rows are the samples, named as in\n`.obs[\\"sample_id\\"]` of the dataset.\n\nAn aggregation that learns from the labels, such as AB-MIL, has one\nrepresentation per split of the solution instead, of the held-out half only, in\n`.uns[\\"splits\\"]`: for each split, `held_out` (the held-out samples),\n`embedding` (their representations, in that order) and `predictions` (the\nlabels it predicts for them). The metrics use those.\n",
                   "required" : true
                 }
               ],
@@ -3276,7 +3295,7 @@ meta = [
     },
     {
       "type" : "file",
-      "path" : "/src/utils/knn_prediction.py"
+      "path" : "/src/utils/evaluation.py"
     }
   ],
   "test_resources" : [
@@ -3302,7 +3321,7 @@ meta = [
         "name" : "knn_label",
         "label" : "kNN label prediction",
         "summary" : "How well the label of a sample is predicted from the labels of its nearest samples (SPARE's information retention).",
-        "description" : "The label of each sample is predicted from the labels of its nearest other\nsamples, by the Euclidean distance between their representations, each weighted\nby 1 / distance. The score is the macro F1 score of these predictions, rescaled\nso that 0 is the score expected by chance (1 / number of labels) and 1 is a\nperfect prediction, and clipped to [0, 1]. This is the information retention\nmetric of SPARE, except that a sample's own label is never used to predict it.\n",
+        "description" : "The label of each sample is predicted from the labels of its nearest samples\nof other donors, by the Euclidean distance between their representations, each weighted\nby 1 / distance. The score is the macro F1 score of these predictions, rescaled\nso that 0 is the score expected by chance (1 / number of labels) and 1 is a\nperfect prediction, and clipped to [0, 1]. This is the information retention\nmetric of SPARE, except that a sample is never predicted from itself or from\nanother sample of its donor.\n",
         "references" : {
           "bibtex" : [
             "@inproceedings{shitov2025benchmarking,\n  title = {Benchmarking Sample Representations from Single-Cell Data: Metrics for Biologically Meaningful Embeddings},\n  author = {Shitov, Vladimir and Moghareh Dehkordi, Mohammad and Luecken, Malte D},\n  booktitle = {ICLR 2025 Workshops},\n  year = {2025},\n  url = {https://openreview.net/forum?id=IoRv5afWtb}\n}\n"
@@ -3413,7 +3432,7 @@ meta = [
     "engine" : "docker",
     "output" : "target/nextflow/metrics/knn_label",
     "viash_version" : "0.9.7",
-    "git_commit" : "0e3771ec969a355d03e84c3cda5a2acfc291d76e",
+    "git_commit" : "4a8f1447896690266fa760059af524df75b0c98e",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_foundation_models"
   },
   "package_config" : {
@@ -3430,7 +3449,7 @@ meta = [
           "dest" : "resources_test/common/cxg_mouse_pancreas_atlas/dataset.anndata.zarr"
         },
         {
-          "path" : "lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0001",
+          "path" : "lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0002",
           "dest" : "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas",
           "strip_prefix" : "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/"
         },
@@ -3499,10 +3518,8 @@ def innerWorkflowFactory(args) {
   def rawScript = '''set -e
 tempscript=".viash_script.py"
 cat > "$tempscript" << VIASHMAIN
-import json
 import sys
 
-import anndata as ad
 import numpy as np
 
 ## VIASH START
@@ -3540,36 +3557,20 @@ dep = {
 ## VIASH END
 
 sys.path.append(meta["resources_dir"])
-from knn_prediction import calibrated_f1, euclidean_distances, predict_from_neighbours
+import evaluation as ev
 
 print(">> Read input", flush=True)
-solution = ad.read_zarr(par["input_solution"])
-aggregated = ad.read_zarr(par["input_aggregated"])
-
-missing = set(solution.obs_names) - set(aggregated.obs_names)
-assert not missing, f"the sample representations lack samples {sorted(missing)}"
-
+solution, aggregated = ev.read_inputs(par)
 X = np.asarray(aggregated[solution.obs_names].obsm["X_emb"], dtype=np.float64)
 y = solution.obs["label"].astype(str).to_numpy()
-labels, counts = np.unique(y, return_counts=True)
-print(f"{len(y)} samples, labels: {dict(zip(labels, counts.tolist()))}", flush=True)
+print(f"{len(y)} samples, labels: {dict(zip(*np.unique(y, return_counts=True)))}", flush=True)
 
-print(f">> Predict the label of each sample from its {par['n_neighbors']} nearest samples", flush=True)
-y_pred = predict_from_neighbours(euclidean_distances(X), y, par["n_neighbors"])
-score = calibrated_f1(y, y_pred)
-print(f"calibrated macro F1: {score:.3f}", flush=True)
+print(f">> Predict the label of each sample from its {par['n_neighbors']} nearest samples of other donors", flush=True)
+neighbourhoods = ev.neighbours(ev.euclidean_distances(X), par["n_neighbors"], ev.donors(solution))
+score = ev.calibrated_f1(y, ev.predict_categorical(neighbourhoods, y))
 
 print(">> Write output", flush=True)
-output = {
-  "dataset_id": aggregated.uns["dataset_id"],
-  "normalization_id": aggregated.uns["normalization_id"],
-  "method_id": aggregated.uns["method_id"],
-  "aggregation_id": aggregated.uns["aggregation_id"],
-  "metric_ids": ["knn_label"],
-  "metric_values": [score],
-}
-with open(par["output"], "w") as f:
-  json.dump(output, f, indent=2)
+ev.write_score(par["output"], aggregated, "knn_label", {"all": score})
 VIASHMAIN
 python -B "$tempscript"
 '''

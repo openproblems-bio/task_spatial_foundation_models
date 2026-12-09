@@ -445,15 +445,18 @@ function ViashDockerfile {
     cat << 'VIASHDOCKER'
 FROM openproblems/base_python:1
 ENTRYPOINT []
+RUN pip install --upgrade pip && \
+  pip install --upgrade --no-cache-dir "scikit-learn"
+
 ENV ANNDATA_AUTO_SHARD_ZARR_V3=1
 ENV OMP_NUM_THREADS=4
 ENV OPENBLAS_NUM_THREADS=4
 ENV MKL_NUM_THREADS=4
 ENV NUMBA_NUM_THREADS=4
 LABEL org.opencontainers.image.description="Companion container for running component data_processors process_dataset"
-LABEL org.opencontainers.image.created="2026-12-09T11:06:44Z"
+LABEL org.opencontainers.image.created="2026-12-09T13:02:19Z"
 LABEL org.opencontainers.image.source="https://github.com/openproblems-bio/task_spatial_foundation_models"
-LABEL org.opencontainers.image.revision="0e3771ec969a355d03e84c3cda5a2acfc291d76e"
+LABEL org.opencontainers.image.revision="4a8f1447896690266fa760059af524df75b0c98e"
 LABEL org.opencontainers.image.version="build_main"
 
 VIASHDOCKER
@@ -623,6 +626,38 @@ function ViashHelp {
   echo "        of its"
   echo "        values have at least 2 samples each. Missing columns are skipped."
   echo ""
+  echo "    --obs_donor"
+  echo "        type: string"
+  echo "        default: donor_id"
+  echo "        The .obs column with the donor of each sample. Samples of the same donor"
+  echo "        are kept"
+  echo "        together in the splits, and are never each other's neighbours in the"
+  echo "        metrics. If"
+  echo "        it is missing, each sample is its own donor."
+  echo ""
+  echo "    --obs_covariates"
+  echo "        type: string, multiple values allowed"
+  echo "        The .obs columns with other sample-level variables than the label, such"
+  echo "        as the"
+  echo "        grade or stage of a tumor, for \`knn_covariates_halves\`. A column of"
+  echo "        numbers (at least 90%"
+  echo "        of its values; the others are missing) is continuous, any other"
+  echo "        categorical. Values such as \"unknown\" are missing, and a"
+  echo "        categorical column that determines the label (a finer version of it) is"
+  echo "        skipped."
+  echo ""
+  echo "    --n_split_repeats"
+  echo "        type: integer"
+  echo "        default: 8"
+  echo "        Number of times the donors are split into two halves, stratified by"
+  echo "        label, for"
+  echo "        the \`_halves\` metrics and the aggregations that learn from the labels."
+  echo ""
+  echo "    --split_seed"
+  echo "        type: integer"
+  echo "        default: 0"
+  echo "        A seed for the halves."
+  echo ""
   echo "    --seed"
   echo "        type: integer"
   echo "        default: 123"
@@ -759,6 +794,56 @@ while [[ $# -gt 0 ]]; do
             else
               VIASH_PAR_OBS_TECHNICAL="$VIASH_PAR_OBS_TECHNICAL;"$(ViashRemoveFlags "$1")
             fi
+            shift 1
+            ;;
+        --obs_donor)
+            [ -n "$VIASH_PAR_OBS_DONOR" ] && ViashError Bad arguments for option \'--obs_donor\': \'$VIASH_PAR_OBS_DONOR\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
+            VIASH_PAR_OBS_DONOR="$2"
+            [ $# -lt 2 ] && ViashError Not enough arguments passed to --obs_donor. Use "--help" to get more information on the parameters. && exit 1
+            shift 2
+            ;;
+        --obs_donor=*)
+            [ -n "$VIASH_PAR_OBS_DONOR" ] && ViashError Bad arguments for option \'--obs_donor=*\': \'$VIASH_PAR_OBS_DONOR\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
+            VIASH_PAR_OBS_DONOR=$(ViashRemoveFlags "$1")
+            shift 1
+            ;;
+        --obs_covariates)
+            if [ -z "$VIASH_PAR_OBS_COVARIATES" ]; then
+              VIASH_PAR_OBS_COVARIATES="$2"
+            else
+              VIASH_PAR_OBS_COVARIATES="$VIASH_PAR_OBS_COVARIATES;""$2"
+            fi
+            [ $# -lt 2 ] && ViashError Not enough arguments passed to --obs_covariates. Use "--help" to get more information on the parameters. && exit 1
+            shift 2
+            ;;
+        --obs_covariates=*)
+            if [ -z "$VIASH_PAR_OBS_COVARIATES" ]; then
+              VIASH_PAR_OBS_COVARIATES=$(ViashRemoveFlags "$1")
+            else
+              VIASH_PAR_OBS_COVARIATES="$VIASH_PAR_OBS_COVARIATES;"$(ViashRemoveFlags "$1")
+            fi
+            shift 1
+            ;;
+        --n_split_repeats)
+            [ -n "$VIASH_PAR_N_SPLIT_REPEATS" ] && ViashError Bad arguments for option \'--n_split_repeats\': \'$VIASH_PAR_N_SPLIT_REPEATS\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
+            VIASH_PAR_N_SPLIT_REPEATS="$2"
+            [ $# -lt 2 ] && ViashError Not enough arguments passed to --n_split_repeats. Use "--help" to get more information on the parameters. && exit 1
+            shift 2
+            ;;
+        --n_split_repeats=*)
+            [ -n "$VIASH_PAR_N_SPLIT_REPEATS" ] && ViashError Bad arguments for option \'--n_split_repeats=*\': \'$VIASH_PAR_N_SPLIT_REPEATS\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
+            VIASH_PAR_N_SPLIT_REPEATS=$(ViashRemoveFlags "$1")
+            shift 1
+            ;;
+        --split_seed)
+            [ -n "$VIASH_PAR_SPLIT_SEED" ] && ViashError Bad arguments for option \'--split_seed\': \'$VIASH_PAR_SPLIT_SEED\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
+            VIASH_PAR_SPLIT_SEED="$2"
+            [ $# -lt 2 ] && ViashError Not enough arguments passed to --split_seed. Use "--help" to get more information on the parameters. && exit 1
+            shift 2
+            ;;
+        --split_seed=*)
+            [ -n "$VIASH_PAR_SPLIT_SEED" ] && ViashError Bad arguments for option \'--split_seed=*\': \'$VIASH_PAR_SPLIT_SEED\' \& \'$2\' - you should provide exactly one argument for this option. && exit 1
+            VIASH_PAR_SPLIT_SEED=$(ViashRemoveFlags "$1")
             shift 1
             ;;
         --seed)
@@ -989,6 +1074,15 @@ fi
 if [ -z ${VIASH_PAR_OBS_TECHNICAL+x} ]; then
   VIASH_PAR_OBS_TECHNICAL="assay;dataset_id"
 fi
+if [ -z ${VIASH_PAR_OBS_DONOR+x} ]; then
+  VIASH_PAR_OBS_DONOR="donor_id"
+fi
+if [ -z ${VIASH_PAR_N_SPLIT_REPEATS+x} ]; then
+  VIASH_PAR_N_SPLIT_REPEATS="8"
+fi
+if [ -z ${VIASH_PAR_SPLIT_SEED+x} ]; then
+  VIASH_PAR_SPLIT_SEED="0"
+fi
 if [ -z ${VIASH_PAR_SEED+x} ]; then
   VIASH_PAR_SEED="123"
 fi
@@ -1003,6 +1097,18 @@ fi
 if [[ -n "$VIASH_PAR_RANDOM_LABEL" ]]; then
   if ! [[ "$VIASH_PAR_RANDOM_LABEL" =~ ^(true|True|TRUE|false|False|FALSE|yes|Yes|YES|no|No|NO)$ ]]; then
     ViashError '--random_label' has to be a boolean. Use "--help" to get more information on the parameters.
+    exit 1
+  fi
+fi
+if [[ -n "$VIASH_PAR_N_SPLIT_REPEATS" ]]; then
+  if ! [[ "$VIASH_PAR_N_SPLIT_REPEATS" =~ ^[-+]?[0-9]+$ ]]; then
+    ViashError '--n_split_repeats' has to be an integer. Use "--help" to get more information on the parameters.
+    exit 1
+  fi
+fi
+if [[ -n "$VIASH_PAR_SPLIT_SEED" ]]; then
+  if ! [[ "$VIASH_PAR_SPLIT_SEED" =~ ^[-+]?[0-9]+$ ]]; then
+    ViashError '--split_seed' has to be an integer. Use "--help" to get more information on the parameters.
     exit 1
   fi
 fi
@@ -1178,11 +1284,13 @@ trap clean_up EXIT
 trap interrupt INT SIGINT
 cat > "\$tempscript" << 'VIASHMAIN'
 import sys
+import warnings
 
 import anndata as ad
 import numpy as np
 import openproblems as op
 import pandas as pd
+import sklearn.model_selection
 
 ## VIASH START
 # The following code has been auto-generated by Viash.
@@ -1194,6 +1302,10 @@ par = {
   'obs_label': $( if [ ! -z ${VIASH_PAR_OBS_LABEL+x} ]; then echo "r'${VIASH_PAR_OBS_LABEL//\'/\'\"\'\"r\'}'"; else echo None; fi ),
   'random_label': $( if [ ! -z ${VIASH_PAR_RANDOM_LABEL+x} ]; then echo "r'${VIASH_PAR_RANDOM_LABEL//\'/\'\"\'\"r\'}'.lower() == 'true'"; else echo None; fi ),
   'obs_technical': $( if [ ! -z ${VIASH_PAR_OBS_TECHNICAL+x} ]; then echo "r'${VIASH_PAR_OBS_TECHNICAL//\'/\'\"\'\"r\'}'.split(';')"; else echo None; fi ),
+  'obs_donor': $( if [ ! -z ${VIASH_PAR_OBS_DONOR+x} ]; then echo "r'${VIASH_PAR_OBS_DONOR//\'/\'\"\'\"r\'}'"; else echo None; fi ),
+  'obs_covariates': $( if [ ! -z ${VIASH_PAR_OBS_COVARIATES+x} ]; then echo "r'${VIASH_PAR_OBS_COVARIATES//\'/\'\"\'\"r\'}'.split(';')"; else echo None; fi ),
+  'n_split_repeats': $( if [ ! -z ${VIASH_PAR_N_SPLIT_REPEATS+x} ]; then echo "int(r'${VIASH_PAR_N_SPLIT_REPEATS//\'/\'\"\'\"r\'}')"; else echo None; fi ),
+  'split_seed': $( if [ ! -z ${VIASH_PAR_SPLIT_SEED+x} ]; then echo "int(r'${VIASH_PAR_SPLIT_SEED//\'/\'\"\'\"r\'}')"; else echo None; fi ),
   'seed': $( if [ ! -z ${VIASH_PAR_SEED+x} ]; then echo "int(r'${VIASH_PAR_SEED//\'/\'\"\'\"r\'}')"; else echo None; fi )
 }
 meta = {
@@ -1310,6 +1422,68 @@ for column in par["obs_technical"] or []:
   if measurable:
     technical[column] = values
 
+MISSING = {"", "nan", "na", "none", "unknown"}
+
+
+def values_per_sample(column):
+  """The value of each sample in .obs[column], missing if absent or if its cells differ."""
+  values = (
+    pd.DataFrame({"sample": sample_id.to_numpy(), "value": adata.obs[column].astype(str).to_numpy()})
+    .groupby("sample")["value"]
+    .agg(lambda v: v.iloc[0] if v.nunique() == 1 else "")
+    .reindex(samples)
+  )
+  return values.where(~values.str.strip().str.lower().isin(MISSING))
+
+
+print(">> Find the donor of each sample", flush=True)
+if par["obs_donor"] in adata.obs:
+  donor = values_per_sample(par["obs_donor"]).fillna(pd.Series(samples, index=samples))
+else:
+  print(f"WARNING: no column {par['obs_donor']}: each sample is its own donor", flush=True)
+  donor = pd.Series(samples, index=samples)
+donor_counts = donor.value_counts()
+print(f"{len(samples)} samples from {len(donor_counts)} donors, {int((donor_counts > 1).sum())} with more than one sample", flush=True)
+
+print(">> Find the covariates of the samples", flush=True)
+covariates = {}
+for column in par["obs_covariates"] or []:
+  if column not in adata.obs or column in (par["obs_label"], par["obs_sample"], par["obs_donor"], "label"):
+    print(f"{column}: not in the dataset, or the label, sample or donor, skipped", flush=True)
+    continue
+  values = values_per_sample(column)
+  numbers = pd.to_numeric(values, errors="coerce")
+  # a column of numbers with a few other values, such as age ranges, is continuous, and
+  # those values are missing
+  if numbers.notna().sum() >= 0.9 * values.notna().sum() > 0:
+    covariates[column] = numbers
+    print(
+      f"{column}: continuous, {int(numbers.notna().sum())} samples with a value, "
+      f"{int(values.notna().sum() - numbers.notna().sum())} other values missing",
+      flush=True,
+    )
+    continue
+  # a covariate that determines the label, such as a finer version of it, is derived
+  # from the label: every value of it with at least 2 samples has a single label
+  labels_per_value = pd.DataFrame({"value": values, "label": label}).dropna().groupby("value")["label"].agg(["nunique", "size"])
+  shared = labels_per_value[labels_per_value["size"] >= 2]
+  if len(shared) >= 2 and (shared["nunique"] == 1).all():
+    print(f"{column}: determines the label, so it is derived from it, skipped", flush=True)
+    continue
+  covariates[column] = values
+  print(f"{column}: categorical, samples per value {values.value_counts().to_dict()}", flush=True)
+
+print(f">> Split the donors into two halves, stratified by label, {par['n_split_repeats']} times", flush=True)
+label_codes = pd.Categorical(label.to_numpy()).codes
+halves = np.zeros((len(samples), par["n_split_repeats"]), dtype=int)
+with warnings.catch_warnings():
+  # with few samples, a label can have fewer samples than there are halves
+  warnings.filterwarnings("ignore", message="The least populated class in y")
+  for repeat in range(par["n_split_repeats"]):
+    cv = sklearn.model_selection.StratifiedGroupKFold(n_splits=2, shuffle=True, random_state=par["split_seed"] + repeat)
+    for half, (_, test) in enumerate(cv.split(np.zeros(len(samples)), label_codes, groups=donor.to_numpy())):
+      halves[test, repeat] = half
+
 print(">> Create the dataset", flush=True)
 output_dataset = subset_h5ad_by_format(adata, config, "output_dataset")
 
@@ -1322,15 +1496,24 @@ output_solution = ad.AnnData(
   obs=pd.DataFrame(
     {
       "label": pd.Categorical(label.to_numpy()),
+      "donor_id": pd.Categorical(donor.to_numpy()),
       **{column: pd.Categorical(values.to_numpy()) for column, values in technical.items()},
+      **{
+        column: values.to_numpy(dtype=np.float64) if pd.api.types.is_numeric_dtype(values) else pd.Categorical(values.to_numpy())
+        for column, values in covariates.items()
+      },
+      **{f"half_{repeat}": halves[:, repeat] for repeat in range(par["n_split_repeats"])},
     },
     index=pd.Index(samples),
   ),
   uns={name: adata.uns[name] for name in solution_uns_names if name in adata.uns},
 )
 output_solution.uns["label_name"] = label_name
+output_solution.uns["split_repeats"] = par["n_split_repeats"]
 if technical:
   output_solution.uns["technical_covariates"] = list(technical)
+if covariates:
+  output_solution.uns["covariates"] = list(covariates)
 print("solution:", output_solution, flush=True)
 
 print(">> Write data", flush=True)

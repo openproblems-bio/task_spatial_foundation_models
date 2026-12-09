@@ -3349,7 +3349,7 @@ meta = [
     "engine" : "docker",
     "output" : "target/nextflow/methods/hvg_expression",
     "viash_version" : "0.9.7",
-    "git_commit" : "0e3771ec969a355d03e84c3cda5a2acfc291d76e",
+    "git_commit" : "4a8f1447896690266fa760059af524df75b0c98e",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_foundation_models"
   },
   "package_config" : {
@@ -3366,7 +3366,7 @@ meta = [
           "dest" : "resources_test/common/cxg_mouse_pancreas_atlas/dataset.anndata.zarr"
         },
         {
-          "path" : "lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0001",
+          "path" : "lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0002",
           "dest" : "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas",
           "strip_prefix" : "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/"
         },

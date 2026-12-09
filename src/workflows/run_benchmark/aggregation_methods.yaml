@@ -6,6 +6,7 @@
 # without a model, and four widely used models
 gloscope: [pca, hvg_expression, scvi, scgpt, geneformer, uce]
 mofa: [pca, hvg_expression, scvi, scgpt, geneformer, uce]
+abmil: [pca, hvg_expression, scvi, scgpt, geneformer, uce]
 
 # an aggregation that can only take the embeddings of some methods lists them in its
 # own config instead, in `info.methods`, e.g. pulsar

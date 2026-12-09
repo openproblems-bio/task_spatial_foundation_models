@@ -19,6 +19,12 @@ argument_groups:
             \ tumor. The rows\nare the samples, named as in `.obs[\"sample_id\"]`\
             \ of the dataset.\n"
           required: true
+        - type: "string"
+          name: "donor_id"
+          description: "The donor of each sample. Samples of the same donor are on\
+            \ the same side of\nevery split, and are never each other's neighbours\
+            \ in the metrics.\n"
+          required: false
         uns:
         - type: "string"
           name: "label_name"
@@ -32,6 +38,21 @@ argument_groups:
             \ such as `assay`,\nfor the batch mixing metric. Each is a column of `.obs`\
             \ with the value of each\nsample. Absent if there are none.\n"
           multiple: true
+          required: false
+        - type: "string"
+          name: "covariates"
+          description: "Other sample-level variables than the label, such as the grade\
+            \ of a tumor, for\n`knn_covariates_halves`. Each is a column of `.obs`,\
+            \ with numbers for a\ncontinuous variable and categories otherwise; missing\
+            \ values are NA. Absent if\nthere are none.\n"
+          multiple: true
+          required: false
+        - type: "integer"
+          name: "split_repeats"
+          description: "Number of times the donors were split into two halves, stratified\
+            \ by label:\n`.obs[\"half_<r>\"]` (0 or 1) is the half of each sample\
+            \ in repeat r. Each half is\nheld out once per repeat, for the `_halves`\
+            \ metrics and the aggregations that\nlearn from the labels.\n"
           required: false
         - type: "string"
           name: "dataset_id"
@@ -85,7 +106,12 @@ argument_groups:
         - type: "double"
           name: "X_emb"
           description: "The representation of each sample. The rows are the samples,\
-            \ named as in `.obs[\"sample_id\"]` of the dataset."
+            \ named as in\n`.obs[\"sample_id\"]` of the dataset.\n\nAn aggregation\
+            \ that learns from the labels, such as AB-MIL, has one\nrepresentation\
+            \ per split of the solution instead, of the held-out half only, in\n`.uns[\"\
+            splits\"]`: for each split, `held_out` (the held-out samples),\n`embedding`\
+            \ (their representations, in that order) and `predictions` (the\nlabels\
+            \ it predicts for them). The metrics use those.\n"
           required: true
         uns:
         - type: "string"
@@ -171,7 +197,7 @@ resources:
   path: "script.py"
   is_executable: true
 - type: "file"
-  path: "knn_prediction.py"
+  path: "evaluation.py"
 test_resources:
 - type: "python_script"
   path: "run_and_check_output.py"
@@ -189,12 +215,12 @@ info:
     summary: "How well the label of a sample is predicted from the labels of its nearest\
       \ samples (SPARE's information retention)."
     description: "The label of each sample is predicted from the labels of its nearest\
-      \ other\nsamples, by the Euclidean distance between their representations, each\
-      \ weighted\nby 1 / distance. The score is the macro F1 score of these predictions,\
+      \ samples\nof other donors, by the Euclidean distance between their representations,\
+      \ each weighted\nby 1 / distance. The score is the macro F1 score of these predictions,\
       \ rescaled\nso that 0 is the score expected by chance (1 / number of labels)\
       \ and 1 is a\nperfect prediction, and clipped to [0, 1]. This is the information\
-      \ retention\nmetric of SPARE, except that a sample's own label is never used\
-      \ to predict it.\n"
+      \ retention\nmetric of SPARE, except that a sample is never predicted from itself\
+      \ or from\nanother sample of its donor.\n"
     references:
       bibtex:
       - "@inproceedings{shitov2025benchmarking,\n  title = {Benchmarking Sample Representations\
@@ -282,7 +308,7 @@ build_info:
   output: "target/nextflow/metrics/knn_label"
   executable: "target/nextflow/metrics/knn_label/main.nf"
   viash_version: "0.9.7"
-  git_commit: "0e3771ec969a355d03e84c3cda5a2acfc291d76e"
+  git_commit: "4a8f1447896690266fa760059af524df75b0c98e"
   git_remote: "https://github.com/openproblems-bio/task_spatial_foundation_models"
 package_config:
   name: "task_spatial_foundation_models"
@@ -306,7 +332,7 @@ package_config:
     test_resources:
     - path: "lamin://openproblems-bio/openproblems-staging/artifact/NcNUHGCs1hm3sYJ70005"
       dest: "resources_test/common/cxg_mouse_pancreas_atlas/dataset.anndata.zarr"
-    - path: "lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0001"
+    - path: "lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0002"
       dest: "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas"
       strip_prefix: "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/"
     - path: "lamin://openproblems-bio/openproblems-staging/artifact/86dwEfcBOtqwT7jD0002"

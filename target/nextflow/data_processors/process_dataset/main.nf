@@ -3318,6 +3318,12 @@ meta = [
                   "name" : "label",
                   "description" : "The sample-level variable to capture, e.g. the grade of a tumor. The rows\nare the samples, named as in `.obs[\\"sample_id\\"]` of the dataset.\n",
                   "required" : true
+                },
+                {
+                  "type" : "string",
+                  "name" : "donor_id",
+                  "description" : "The donor of each sample. Samples of the same donor are on the same side of\nevery split, and are never each other's neighbours in the metrics.\n",
+                  "required" : false
                 }
               ],
               "uns" : [
@@ -3332,6 +3338,19 @@ meta = [
                   "name" : "technical_covariates",
                   "description" : "The technical variables of the samples that can be measured, such as `assay`,\nfor the batch mixing metric. Each is a column of `.obs` with the value of each\nsample. Absent if there are none.\n",
                   "multiple" : true,
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "covariates",
+                  "description" : "Other sample-level variables than the label, such as the grade of a tumor, for\n`knn_covariates_halves`. Each is a column of `.obs`, with numbers for a\ncontinuous variable and categories otherwise; missing values are NA. Absent if\nthere are none.\n",
+                  "multiple" : true,
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "split_repeats",
+                  "description" : "Number of times the donors were split into two halves, stratified by label:\n`.obs[\\"half_<r>\\"]` (0 or 1) is the half of each sample in repeat r. Each half is\nheld out once per repeat, for the `_halves` metrics and the aggregations that\nlearn from the labels.\n",
                   "required" : false
                 },
                 {
@@ -3443,6 +3462,51 @@ meta = [
           "required" : false,
           "direction" : "input",
           "multiple" : true,
+          "multiple_sep" : ";"
+        },
+        {
+          "type" : "string",
+          "name" : "--obs_donor",
+          "description" : "The .obs column with the donor of each sample. Samples of the same donor are kept\ntogether in the splits, and are never each other's neighbours in the metrics. If\nit is missing, each sample is its own donor.\n",
+          "default" : [
+            "donor_id"
+          ],
+          "required" : false,
+          "direction" : "input",
+          "multiple" : false,
+          "multiple_sep" : ";"
+        },
+        {
+          "type" : "string",
+          "name" : "--obs_covariates",
+          "description" : "The .obs columns with other sample-level variables than the label, such as the\ngrade or stage of a tumor, for `knn_covariates_halves`. A column of numbers (at least 90%\nof its values; the others are missing) is continuous, any other categorical. Values such as \\"unknown\\" are missing, and a\ncategorical column that determines the label (a finer version of it) is skipped.\n",
+          "required" : false,
+          "direction" : "input",
+          "multiple" : true,
+          "multiple_sep" : ";"
+        },
+        {
+          "type" : "integer",
+          "name" : "--n_split_repeats",
+          "description" : "Number of times the donors are split into two halves, stratified by label, for\nthe `_halves` metrics and the aggregations that learn from the labels.\n",
+          "default" : [
+            8
+          ],
+          "required" : false,
+          "direction" : "input",
+          "multiple" : false,
+          "multiple_sep" : ";"
+        },
+        {
+          "type" : "integer",
+          "name" : "--split_seed",
+          "description" : "A seed for the halves.",
+          "default" : [
+            0
+          ],
+          "required" : false,
+          "direction" : "input",
+          "multiple" : false,
           "multiple_sep" : ";"
         },
         {
@@ -3558,6 +3622,14 @@ meta = [
       "namespace_separator" : "/",
       "setup" : [
         {
+          "type" : "python",
+          "user" : false,
+          "packages" : [
+            "scikit-learn"
+          ],
+          "upgrade" : true
+        },
+        {
           "type" : "docker",
           "env" : [
             "ANNDATA_AUTO_SHARD_ZARR_V3=1",
@@ -3576,7 +3648,7 @@ meta = [
     "engine" : "docker",
     "output" : "target/nextflow/data_processors/process_dataset",
     "viash_version" : "0.9.7",
-    "git_commit" : "0e3771ec969a355d03e84c3cda5a2acfc291d76e",
+    "git_commit" : "4a8f1447896690266fa760059af524df75b0c98e",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_foundation_models"
   },
   "package_config" : {
@@ -3593,7 +3665,7 @@ meta = [
           "dest" : "resources_test/common/cxg_mouse_pancreas_atlas/dataset.anndata.zarr"
         },
         {
-          "path" : "lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0001",
+          "path" : "lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0002",
           "dest" : "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas",
           "strip_prefix" : "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/"
         },
@@ -3663,11 +3735,13 @@ def innerWorkflowFactory(args) {
 tempscript=".viash_script.py"
 cat > "$tempscript" << VIASHMAIN
 import sys
+import warnings
 
 import anndata as ad
 import numpy as np
 import openproblems as op
 import pandas as pd
+import sklearn.model_selection
 
 ## VIASH START
 # The following code has been auto-generated by Viash.
@@ -3679,6 +3753,10 @@ par = {
   'obs_label': $( if [ ! -z ${VIASH_PAR_OBS_LABEL+x} ]; then echo "r'${VIASH_PAR_OBS_LABEL//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
   'random_label': $( if [ ! -z ${VIASH_PAR_RANDOM_LABEL+x} ]; then echo "r'${VIASH_PAR_RANDOM_LABEL//\\'/\\'\\"\\'\\"r\\'}'.lower() == 'true'"; else echo None; fi ),
   'obs_technical': $( if [ ! -z ${VIASH_PAR_OBS_TECHNICAL+x} ]; then echo "r'${VIASH_PAR_OBS_TECHNICAL//\\'/\\'\\"\\'\\"r\\'}'.split(';')"; else echo None; fi ),
+  'obs_donor': $( if [ ! -z ${VIASH_PAR_OBS_DONOR+x} ]; then echo "r'${VIASH_PAR_OBS_DONOR//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
+  'obs_covariates': $( if [ ! -z ${VIASH_PAR_OBS_COVARIATES+x} ]; then echo "r'${VIASH_PAR_OBS_COVARIATES//\\'/\\'\\"\\'\\"r\\'}'.split(';')"; else echo None; fi ),
+  'n_split_repeats': $( if [ ! -z ${VIASH_PAR_N_SPLIT_REPEATS+x} ]; then echo "int(r'${VIASH_PAR_N_SPLIT_REPEATS//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi ),
+  'split_seed': $( if [ ! -z ${VIASH_PAR_SPLIT_SEED+x} ]; then echo "int(r'${VIASH_PAR_SPLIT_SEED//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi ),
   'seed': $( if [ ! -z ${VIASH_PAR_SEED+x} ]; then echo "int(r'${VIASH_PAR_SEED//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi )
 }
 meta = {
@@ -3795,6 +3873,68 @@ for column in par["obs_technical"] or []:
   if measurable:
     technical[column] = values
 
+MISSING = {"", "nan", "na", "none", "unknown"}
+
+
+def values_per_sample(column):
+  """The value of each sample in .obs[column], missing if absent or if its cells differ."""
+  values = (
+    pd.DataFrame({"sample": sample_id.to_numpy(), "value": adata.obs[column].astype(str).to_numpy()})
+    .groupby("sample")["value"]
+    .agg(lambda v: v.iloc[0] if v.nunique() == 1 else "")
+    .reindex(samples)
+  )
+  return values.where(~values.str.strip().str.lower().isin(MISSING))
+
+
+print(">> Find the donor of each sample", flush=True)
+if par["obs_donor"] in adata.obs:
+  donor = values_per_sample(par["obs_donor"]).fillna(pd.Series(samples, index=samples))
+else:
+  print(f"WARNING: no column {par['obs_donor']}: each sample is its own donor", flush=True)
+  donor = pd.Series(samples, index=samples)
+donor_counts = donor.value_counts()
+print(f"{len(samples)} samples from {len(donor_counts)} donors, {int((donor_counts > 1).sum())} with more than one sample", flush=True)
+
+print(">> Find the covariates of the samples", flush=True)
+covariates = {}
+for column in par["obs_covariates"] or []:
+  if column not in adata.obs or column in (par["obs_label"], par["obs_sample"], par["obs_donor"], "label"):
+    print(f"{column}: not in the dataset, or the label, sample or donor, skipped", flush=True)
+    continue
+  values = values_per_sample(column)
+  numbers = pd.to_numeric(values, errors="coerce")
+  # a column of numbers with a few other values, such as age ranges, is continuous, and
+  # those values are missing
+  if numbers.notna().sum() >= 0.9 * values.notna().sum() > 0:
+    covariates[column] = numbers
+    print(
+      f"{column}: continuous, {int(numbers.notna().sum())} samples with a value, "
+      f"{int(values.notna().sum() - numbers.notna().sum())} other values missing",
+      flush=True,
+    )
+    continue
+  # a covariate that determines the label, such as a finer version of it, is derived
+  # from the label: every value of it with at least 2 samples has a single label
+  labels_per_value = pd.DataFrame({"value": values, "label": label}).dropna().groupby("value")["label"].agg(["nunique", "size"])
+  shared = labels_per_value[labels_per_value["size"] >= 2]
+  if len(shared) >= 2 and (shared["nunique"] == 1).all():
+    print(f"{column}: determines the label, so it is derived from it, skipped", flush=True)
+    continue
+  covariates[column] = values
+  print(f"{column}: categorical, samples per value {values.value_counts().to_dict()}", flush=True)
+
+print(f">> Split the donors into two halves, stratified by label, {par['n_split_repeats']} times", flush=True)
+label_codes = pd.Categorical(label.to_numpy()).codes
+halves = np.zeros((len(samples), par["n_split_repeats"]), dtype=int)
+with warnings.catch_warnings():
+  # with few samples, a label can have fewer samples than there are halves
+  warnings.filterwarnings("ignore", message="The least populated class in y")
+  for repeat in range(par["n_split_repeats"]):
+    cv = sklearn.model_selection.StratifiedGroupKFold(n_splits=2, shuffle=True, random_state=par["split_seed"] + repeat)
+    for half, (_, test) in enumerate(cv.split(np.zeros(len(samples)), label_codes, groups=donor.to_numpy())):
+      halves[test, repeat] = half
+
 print(">> Create the dataset", flush=True)
 output_dataset = subset_h5ad_by_format(adata, config, "output_dataset")
 
@@ -3807,15 +3947,24 @@ output_solution = ad.AnnData(
   obs=pd.DataFrame(
     {
       "label": pd.Categorical(label.to_numpy()),
+      "donor_id": pd.Categorical(donor.to_numpy()),
       **{column: pd.Categorical(values.to_numpy()) for column, values in technical.items()},
+      **{
+        column: values.to_numpy(dtype=np.float64) if pd.api.types.is_numeric_dtype(values) else pd.Categorical(values.to_numpy())
+        for column, values in covariates.items()
+      },
+      **{f"half_{repeat}": halves[:, repeat] for repeat in range(par["n_split_repeats"])},
     },
     index=pd.Index(samples),
   ),
   uns={name: adata.uns[name] for name in solution_uns_names if name in adata.uns},
 )
 output_solution.uns["label_name"] = label_name
+output_solution.uns["split_repeats"] = par["n_split_repeats"]
 if technical:
   output_solution.uns["technical_covariates"] = list(technical)
+if covariates:
+  output_solution.uns["covariates"] = list(covariates)
 print("solution:", output_solution, flush=True)
 
 print(">> Write data", flush=True)

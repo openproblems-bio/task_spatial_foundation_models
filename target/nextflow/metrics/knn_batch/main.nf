@@ -3061,6 +3061,12 @@ meta = [
                   "name" : "label",
                   "description" : "The sample-level variable to capture, e.g. the grade of a tumor. The rows\nare the samples, named as in `.obs[\\"sample_id\\"]` of the dataset.\n",
                   "required" : true
+                },
+                {
+                  "type" : "string",
+                  "name" : "donor_id",
+                  "description" : "The donor of each sample. Samples of the same donor are on the same side of\nevery split, and are never each other's neighbours in the metrics.\n",
+                  "required" : false
                 }
               ],
               "uns" : [
@@ -3075,6 +3081,19 @@ meta = [
                   "name" : "technical_covariates",
                   "description" : "The technical variables of the samples that can be measured, such as `assay`,\nfor the batch mixing metric. Each is a column of `.obs` with the value of each\nsample. Absent if there are none.\n",
                   "multiple" : true,
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "covariates",
+                  "description" : "Other sample-level variables than the label, such as the grade of a tumor, for\n`knn_covariates_halves`. Each is a column of `.obs`, with numbers for a\ncontinuous variable and categories otherwise; missing values are NA. Absent if\nthere are none.\n",
+                  "multiple" : true,
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "split_repeats",
+                  "description" : "Number of times the donors were split into two halves, stratified by label:\n`.obs[\\"half_<r>\\"]` (0 or 1) is the half of each sample in repeat r. Each half is\nheld out once per repeat, for the `_halves` metrics and the aggregations that\nlearn from the labels.\n",
                   "required" : false
                 },
                 {
@@ -3151,7 +3170,7 @@ meta = [
                 {
                   "type" : "double",
                   "name" : "X_emb",
-                  "description" : "The representation of each sample. The rows are the samples, named as in `.obs[\\"sample_id\\"]` of the dataset.",
+                  "description" : "The representation of each sample. The rows are the samples, named as in\n`.obs[\\"sample_id\\"]` of the dataset.\n\nAn aggregation that learns from the labels, such as AB-MIL, has one\nrepresentation per split of the solution instead, of the held-out half only, in\n`.uns[\\"splits\\"]`: for each split, `held_out` (the held-out samples),\n`embedding` (their representations, in that order) and `predictions` (the\nlabels it predicts for them). The metrics use those.\n",
                   "required" : true
                 }
               ],
@@ -3288,7 +3307,7 @@ meta = [
     },
     {
       "type" : "file",
-      "path" : "/src/utils/knn_prediction.py"
+      "path" : "/src/utils/evaluation.py"
     }
   ],
   "test_resources" : [
@@ -3315,7 +3334,7 @@ meta = [
         "name" : "knn_batch",
         "label" : "kNN batch mixing",
         "summary" : "How poorly the technical variables of a sample, such as its sequencing technology, are predicted from its nearest samples (SPARE's batch mixing).",
-        "description" : "Each technical variable of a sample, such as its sequencing technology or its\nsource dataset, is predicted from the values of its nearest other samples, by\nthe Euclidean distance between their representations, each weighted by\n1 / distance. The prediction is scored by the macro F1 score, rescaled so that 0\nis the score expected by chance and 1 is a perfect prediction, and clipped to\n[0, 1]. The metric is 1 minus that score, averaged over the technical variables:\n1 if the representations do not tell the technical variables apart, 0 if they\ngroup the samples by them. This is the batch mixing metric of SPARE, except that\na sample's own value is never used to predict it.\n\nOnly technical variables that can be measured are used: those for which at\nleast two values have at least 2 samples each. On a dataset without such a\nvariable, the metric is not run.\n",
+        "description" : "Each technical variable of a sample, such as its sequencing technology or its\nsource dataset, is predicted from the values of its nearest samples of other\ndonors, by\nthe Euclidean distance between their representations, each weighted by\n1 / distance. The prediction is scored by the macro F1 score, rescaled so that 0\nis the score expected by chance and 1 is a perfect prediction, and clipped to\n[0, 1]. The metric is 1 minus that score, averaged over the technical variables:\n1 if the representations do not tell the technical variables apart, 0 if they\ngroup the samples by them. This is the batch mixing metric of SPARE, except that\na sample is never predicted from itself or from another sample of its donor.\n\nOnly technical variables that can be measured are used: those for which at\nleast two values have at least 2 samples each. On a dataset without such a\nvariable, the metric is not run.\n",
         "references" : {
           "bibtex" : [
             "@inproceedings{shitov2025benchmarking,\n  title = {Benchmarking Sample Representations from Single-Cell Data: Metrics for Biologically Meaningful Embeddings},\n  author = {Shitov, Vladimir and Moghareh Dehkordi, Mohammad and Luecken, Malte D},\n  booktitle = {ICLR 2025 Workshops},\n  year = {2025},\n  url = {https://openreview.net/forum?id=IoRv5afWtb}\n}\n"
@@ -3426,7 +3445,7 @@ meta = [
     "engine" : "docker",
     "output" : "target/nextflow/metrics/knn_batch",
     "viash_version" : "0.9.7",
-    "git_commit" : "0e3771ec969a355d03e84c3cda5a2acfc291d76e",
+    "git_commit" : "4a8f1447896690266fa760059af524df75b0c98e",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_foundation_models"
   },
   "package_config" : {
@@ -3443,7 +3462,7 @@ meta = [
           "dest" : "resources_test/common/cxg_mouse_pancreas_atlas/dataset.anndata.zarr"
         },
         {
-          "path" : "lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0001",
+          "path" : "lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0002",
           "dest" : "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas",
           "strip_prefix" : "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/"
         },
@@ -3512,10 +3531,8 @@ def innerWorkflowFactory(args) {
   def rawScript = '''set -e
 tempscript=".viash_script.py"
 cat > "$tempscript" << VIASHMAIN
-import json
 import sys
 
-import anndata as ad
 import numpy as np
 
 ## VIASH START
@@ -3554,46 +3571,29 @@ dep = {
 ## VIASH END
 
 sys.path.append(meta["resources_dir"])
-from knn_prediction import calibrated_f1, euclidean_distances, predict_from_neighbours
+import evaluation as ev
 
 print(">> Read input", flush=True)
-solution = ad.read_zarr(par["input_solution"])
-aggregated = ad.read_zarr(par["input_aggregated"])
-
-missing = set(solution.obs_names) - set(aggregated.obs_names)
-assert not missing, f"the sample representations lack samples {sorted(missing)}"
-
+solution, aggregated = ev.read_inputs(par)
 covariates = par["covariates"] or list(solution.uns.get("technical_covariates", []))
 if not covariates:
   # the OpenProblems exit code for a component that does not apply to a dataset
   print("NON-APPLICABLE ERROR: the solution has no technical variables that can be measured", flush=True)
   sys.exit(99)
-
 X = np.asarray(aggregated[solution.obs_names].obsm["X_emb"], dtype=np.float64)
-distances = euclidean_distances(X)
 
-print(f">> Predict the technical variables of each sample from its {par['n_neighbors']} nearest samples", flush=True)
-mixing = []
+print(f">> Predict the technical variables of each sample from its {par['n_neighbors']} nearest samples of other donors", flush=True)
+neighbourhoods = ev.neighbours(ev.euclidean_distances(X), par["n_neighbors"], ev.donors(solution))
+mixing = {}
 for covariate in covariates:
   y = solution.obs[covariate].astype(str).to_numpy()
-  values, counts = np.unique(y, return_counts=True)
-  score = calibrated_f1(y, predict_from_neighbours(distances, y, par["n_neighbors"]))
-  print(f"{covariate} {dict(zip(values, counts.tolist()))}: calibrated macro F1 {score:.3f}, mixing {1 - score:.3f}", flush=True)
-  mixing.append(1 - score)
-score = float(np.mean(mixing))
-print(f"batch mixing: {score:.3f}", flush=True)
+  score = ev.calibrated_f1(y, ev.predict_categorical(neighbourhoods, y))
+  mixing[covariate] = None if score is None else 1 - score
+  print(f"{covariate}: mixing {mixing[covariate]}", flush=True)
 
 print(">> Write output", flush=True)
-output = {
-  "dataset_id": aggregated.uns["dataset_id"],
-  "normalization_id": aggregated.uns["normalization_id"],
-  "method_id": aggregated.uns["method_id"],
-  "aggregation_id": aggregated.uns["aggregation_id"],
-  "metric_ids": ["knn_batch"],
-  "metric_values": [score],
-}
-with open(par["output"], "w") as f:
-  json.dump(output, f, indent=2)
+values = [m for m in mixing.values() if m is not None]
+ev.write_score(par["output"], aggregated, "knn_batch", {"all": float(np.mean(values)) if values else None}, per_covariate=mixing)
 VIASHMAIN
 python -B "$tempscript"
 '''

@@ -31,6 +31,32 @@ arguments:
       written to the solution if the variable can be measured: if at least two of its
       values have at least 2 samples each. Missing columns are skipped.
     default: [assay, dataset_id]
+  - name: "--obs_donor"
+    type: "string"
+    description: |
+      The .obs column with the donor of each sample. Samples of the same donor are kept
+      together in the splits, and are never each other's neighbours in the metrics. If
+      it is missing, each sample is its own donor.
+    default: donor_id
+  - name: "--obs_covariates"
+    type: "string"
+    multiple: true
+    description: |
+      The .obs columns with other sample-level variables than the label, such as the
+      grade or stage of a tumor, for `knn_covariates_halves`. A column of numbers (at least 90%
+      of its values; the others are missing) is continuous, any other categorical. Values such as "unknown" are missing, and a
+      categorical column that determines the label (a finer version of it) is skipped.
+    required: false
+  - name: "--n_split_repeats"
+    type: "integer"
+    description: |
+      Number of times the donors are split into two halves, stratified by label, for
+      the `_halves` metrics and the aggregations that learn from the labels.
+    default: 8
+  - name: "--split_seed"
+    type: "integer"
+    description: "A seed for the halves."
+    default: 0
   - name: "--seed"
     type: "integer"
     description: "A seed for the random split of the placeholder label."
@@ -43,6 +69,9 @@ resources:
 engines:
   - type: docker
     image: openproblems/base_python:1
+    setup:
+      - type: python
+        packages: scikit-learn
 
 runners:
   - type: executable

@@ -3173,6 +3173,12 @@ meta = [
                   "name" : "label",
                   "description" : "The sample-level variable to capture, e.g. the grade of a tumor. The rows\nare the samples, named as in `.obs[\\"sample_id\\"]` of the dataset.\n",
                   "required" : true
+                },
+                {
+                  "type" : "string",
+                  "name" : "donor_id",
+                  "description" : "The donor of each sample. Samples of the same donor are on the same side of\nevery split, and are never each other's neighbours in the metrics.\n",
+                  "required" : false
                 }
               ],
               "uns" : [
@@ -3187,6 +3193,19 @@ meta = [
                   "name" : "technical_covariates",
                   "description" : "The technical variables of the samples that can be measured, such as `assay`,\nfor the batch mixing metric. Each is a column of `.obs` with the value of each\nsample. Absent if there are none.\n",
                   "multiple" : true,
+                  "required" : false
+                },
+                {
+                  "type" : "string",
+                  "name" : "covariates",
+                  "description" : "Other sample-level variables than the label, such as the grade of a tumor, for\n`knn_covariates_halves`. Each is a column of `.obs`, with numbers for a\ncontinuous variable and categories otherwise; missing values are NA. Absent if\nthere are none.\n",
+                  "multiple" : true,
+                  "required" : false
+                },
+                {
+                  "type" : "integer",
+                  "name" : "split_repeats",
+                  "description" : "Number of times the donors were split into two halves, stratified by label:\n`.obs[\\"half_<r>\\"]` (0 or 1) is the half of each sample in repeat r. Each half is\nheld out once per repeat, for the `_halves` metrics and the aggregations that\nlearn from the labels.\n",
                   "required" : false
                 },
                 {
@@ -3438,7 +3457,7 @@ meta = [
     "engine" : "docker",
     "output" : "target/nextflow/control_methods/no_information",
     "viash_version" : "0.9.7",
-    "git_commit" : "0e3771ec969a355d03e84c3cda5a2acfc291d76e",
+    "git_commit" : "4a8f1447896690266fa760059af524df75b0c98e",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_foundation_models"
   },
   "package_config" : {
@@ -3455,7 +3474,7 @@ meta = [
           "dest" : "resources_test/common/cxg_mouse_pancreas_atlas/dataset.anndata.zarr"
         },
         {
-          "path" : "lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0001",
+          "path" : "lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0002",
           "dest" : "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas",
           "strip_prefix" : "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/"
         },

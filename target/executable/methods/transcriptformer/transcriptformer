@@ -458,9 +458,9 @@ ENV OPENBLAS_NUM_THREADS=4
 ENV MKL_NUM_THREADS=4
 ENV NUMBA_NUM_THREADS=4
 LABEL org.opencontainers.image.description="Companion container for running component methods transcriptformer"
-LABEL org.opencontainers.image.created="2026-12-09T11:06:43Z"
+LABEL org.opencontainers.image.created="2026-12-09T13:02:18Z"
 LABEL org.opencontainers.image.source="https://github.com/czi-ai/transcriptformer"
-LABEL org.opencontainers.image.revision="0e3771ec969a355d03e84c3cda5a2acfc291d76e"
+LABEL org.opencontainers.image.revision="4a8f1447896690266fa760059af524df75b0c98e"
 LABEL org.opencontainers.image.version="build_main"
 
 VIASHDOCKER

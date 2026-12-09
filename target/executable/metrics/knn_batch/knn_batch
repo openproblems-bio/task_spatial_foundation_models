@@ -454,9 +454,9 @@ ENV OPENBLAS_NUM_THREADS=4
 ENV MKL_NUM_THREADS=4
 ENV NUMBA_NUM_THREADS=4
 LABEL org.opencontainers.image.description="Companion container for running component metrics knn_batch"
-LABEL org.opencontainers.image.created="2026-12-09T11:06:42Z"
+LABEL org.opencontainers.image.created="2026-12-09T13:02:16Z"
 LABEL org.opencontainers.image.source="https://github.com/openproblems-bio/task_spatial_foundation_models"
-LABEL org.opencontainers.image.revision="0e3771ec969a355d03e84c3cda5a2acfc291d76e"
+LABEL org.opencontainers.image.revision="4a8f1447896690266fa760059af524df75b0c98e"
 LABEL org.opencontainers.image.version="build_main"
 
 VIASHDOCKER
@@ -1105,10 +1105,8 @@ function interrupt {
 trap clean_up EXIT
 trap interrupt INT SIGINT
 cat > "\$tempscript" << 'VIASHMAIN'
-import json
 import sys
 
-import anndata as ad
 import numpy as np
 
 ## VIASH START
@@ -1147,46 +1145,29 @@ dep = {
 ## VIASH END
 
 sys.path.append(meta["resources_dir"])
-from knn_prediction import calibrated_f1, euclidean_distances, predict_from_neighbours
+import evaluation as ev
 
 print(">> Read input", flush=True)
-solution = ad.read_zarr(par["input_solution"])
-aggregated = ad.read_zarr(par["input_aggregated"])
-
-missing = set(solution.obs_names) - set(aggregated.obs_names)
-assert not missing, f"the sample representations lack samples {sorted(missing)}"
-
+solution, aggregated = ev.read_inputs(par)
 covariates = par["covariates"] or list(solution.uns.get("technical_covariates", []))
 if not covariates:
   # the OpenProblems exit code for a component that does not apply to a dataset
   print("NON-APPLICABLE ERROR: the solution has no technical variables that can be measured", flush=True)
   sys.exit(99)
-
 X = np.asarray(aggregated[solution.obs_names].obsm["X_emb"], dtype=np.float64)
-distances = euclidean_distances(X)
 
-print(f">> Predict the technical variables of each sample from its {par['n_neighbors']} nearest samples", flush=True)
-mixing = []
+print(f">> Predict the technical variables of each sample from its {par['n_neighbors']} nearest samples of other donors", flush=True)
+neighbourhoods = ev.neighbours(ev.euclidean_distances(X), par["n_neighbors"], ev.donors(solution))
+mixing = {}
 for covariate in covariates:
   y = solution.obs[covariate].astype(str).to_numpy()
-  values, counts = np.unique(y, return_counts=True)
-  score = calibrated_f1(y, predict_from_neighbours(distances, y, par["n_neighbors"]))
-  print(f"{covariate} {dict(zip(values, counts.tolist()))}: calibrated macro F1 {score:.3f}, mixing {1 - score:.3f}", flush=True)
-  mixing.append(1 - score)
-score = float(np.mean(mixing))
-print(f"batch mixing: {score:.3f}", flush=True)
+  score = ev.calibrated_f1(y, ev.predict_categorical(neighbourhoods, y))
+  mixing[covariate] = None if score is None else 1 - score
+  print(f"{covariate}: mixing {mixing[covariate]}", flush=True)
 
 print(">> Write output", flush=True)
-output = {
-  "dataset_id": aggregated.uns["dataset_id"],
-  "normalization_id": aggregated.uns["normalization_id"],
-  "method_id": aggregated.uns["method_id"],
-  "aggregation_id": aggregated.uns["aggregation_id"],
-  "metric_ids": ["knn_batch"],
-  "metric_values": [score],
-}
-with open(par["output"], "w") as f:
-  json.dump(output, f, indent=2)
+values = [m for m in mixing.values() if m is not None]
+ev.write_score(par["output"], aggregated, "knn_batch", {"all": float(np.mean(values)) if values else None}, per_covariate=mixing)
 VIASHMAIN
 python -B "\$tempscript" &
 wait "\$!"

@@ -235,10 +235,17 @@ dependencies:
   - name: aggregations/cell_type_mean_proportions
   - name: aggregations/gloscope
   - name: aggregations/mofa
+  - name: aggregations/abmil
   - name: aggregations/pulsar
   - name: metrics/balanced_accuracy
   - name: metrics/knn_label
   - name: metrics/knn_batch
+  - name: metrics/balanced_accuracy_halves
+  - name: metrics/knn_label_halves
+  - name: metrics/knn_batch_halves
+  - name: metrics/knn_batch_excess
+  - name: metrics/knn_batch_excess_halves
+  - name: metrics/knn_covariates_halves
 
 runners:
   - type: nextflow

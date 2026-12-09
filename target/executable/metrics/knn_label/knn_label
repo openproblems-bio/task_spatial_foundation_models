@@ -454,9 +454,9 @@ ENV OPENBLAS_NUM_THREADS=4
 ENV MKL_NUM_THREADS=4
 ENV NUMBA_NUM_THREADS=4
 LABEL org.opencontainers.image.description="Companion container for running component metrics knn_label"
-LABEL org.opencontainers.image.created="2026-12-09T11:06:43Z"
+LABEL org.opencontainers.image.created="2026-12-09T13:02:18Z"
 LABEL org.opencontainers.image.source="https://github.com/openproblems-bio/task_spatial_foundation_models"
-LABEL org.opencontainers.image.revision="0e3771ec969a355d03e84c3cda5a2acfc291d76e"
+LABEL org.opencontainers.image.revision="4a8f1447896690266fa760059af524df75b0c98e"
 LABEL org.opencontainers.image.version="build_main"
 
 VIASHDOCKER
@@ -1082,10 +1082,8 @@ function interrupt {
 trap clean_up EXIT
 trap interrupt INT SIGINT
 cat > "\$tempscript" << 'VIASHMAIN'
-import json
 import sys
 
-import anndata as ad
 import numpy as np
 
 ## VIASH START
@@ -1123,36 +1121,20 @@ dep = {
 ## VIASH END
 
 sys.path.append(meta["resources_dir"])
-from knn_prediction import calibrated_f1, euclidean_distances, predict_from_neighbours
+import evaluation as ev
 
 print(">> Read input", flush=True)
-solution = ad.read_zarr(par["input_solution"])
-aggregated = ad.read_zarr(par["input_aggregated"])
-
-missing = set(solution.obs_names) - set(aggregated.obs_names)
-assert not missing, f"the sample representations lack samples {sorted(missing)}"
-
+solution, aggregated = ev.read_inputs(par)
 X = np.asarray(aggregated[solution.obs_names].obsm["X_emb"], dtype=np.float64)
 y = solution.obs["label"].astype(str).to_numpy()
-labels, counts = np.unique(y, return_counts=True)
-print(f"{len(y)} samples, labels: {dict(zip(labels, counts.tolist()))}", flush=True)
+print(f"{len(y)} samples, labels: {dict(zip(*np.unique(y, return_counts=True)))}", flush=True)
 
-print(f">> Predict the label of each sample from its {par['n_neighbors']} nearest samples", flush=True)
-y_pred = predict_from_neighbours(euclidean_distances(X), y, par["n_neighbors"])
-score = calibrated_f1(y, y_pred)
-print(f"calibrated macro F1: {score:.3f}", flush=True)
+print(f">> Predict the label of each sample from its {par['n_neighbors']} nearest samples of other donors", flush=True)
+neighbourhoods = ev.neighbours(ev.euclidean_distances(X), par["n_neighbors"], ev.donors(solution))
+score = ev.calibrated_f1(y, ev.predict_categorical(neighbourhoods, y))
 
 print(">> Write output", flush=True)
-output = {
-  "dataset_id": aggregated.uns["dataset_id"],
-  "normalization_id": aggregated.uns["normalization_id"],
-  "method_id": aggregated.uns["method_id"],
-  "aggregation_id": aggregated.uns["aggregation_id"],
-  "metric_ids": ["knn_label"],
-  "metric_values": [score],
-}
-with open(par["output"], "w") as f:
-  json.dump(output, f, indent=2)
+ev.write_score(par["output"], aggregated, "knn_label", {"all": score})
 VIASHMAIN
 python -B "\$tempscript" &
 wait "\$!"

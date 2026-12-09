@@ -3286,7 +3286,7 @@ meta = [
         {
           "type" : "integer",
           "name" : "--min_cells",
-          "description" : "With `--by_cell_type`, the minimum number of cells of a cell type in a sample for it to get a profile.",
+          "description" : "With `--by_cell_type`, the minimum number of cells of a cell type in a sample for it to get a profile. A sample without such a cell type keeps its largest one, so that every sample is represented.",
           "default" : [
             10
           ],
@@ -3415,7 +3415,7 @@ meta = [
     "engine" : "docker",
     "output" : "target/nextflow/data_processors/pseudobulk",
     "viash_version" : "0.9.7",
-    "git_commit" : "0e3771ec969a355d03e84c3cda5a2acfc291d76e",
+    "git_commit" : "4a8f1447896690266fa760059af524df75b0c98e",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_foundation_models"
   },
   "package_config" : {
@@ -3432,7 +3432,7 @@ meta = [
           "dest" : "resources_test/common/cxg_mouse_pancreas_atlas/dataset.anndata.zarr"
         },
         {
-          "path" : "lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0001",
+          "path" : "lamin://openproblems-bio/openproblems-staging/collection/U79IExxZ6vn9biLU0002",
           "dest" : "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas",
           "strip_prefix" : "resources_test/task_spatial_foundation_models/cxg_mouse_pancreas_atlas/"
         },
@@ -3565,6 +3565,14 @@ else:
 codes, groups = pd.factorize(group, sort=True)
 n_cells = np.bincount(codes, minlength=len(groups))
 kept = n_cells >= (par["min_cells"] if par["by_cell_type"] else 1)
+if par["by_cell_type"]:
+  # every sample keeps at least its largest cell type, so that it is represented
+  sample_of_group = pd.Series(groups).str.rsplit("|", n=1).str[0].to_numpy()
+  for sample in np.unique(sample_of_group):
+    members = np.flatnonzero(sample_of_group == sample)
+    if not kept[members].any():
+      kept[members[np.argmax(n_cells[members])]] = True
+      print(f"{sample}: no cell type with {par['min_cells']} cells, keeps its largest ({n_cells[members].max()} cells)", flush=True)
 print(f"{kept.sum()} of {len(groups)} profiles, from {n_cells[kept].min()} to {n_cells[kept].max()} cells each", flush=True)
 
 profiles = (
