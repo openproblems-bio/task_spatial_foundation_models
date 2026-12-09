@@ -3433,7 +3433,7 @@ meta = [
     "engine" : "docker",
     "output" : "target/nextflow/methods/scprint2",
     "viash_version" : "0.9.7",
-    "git_commit" : "4a8f1447896690266fa760059af524df75b0c98e",
+    "git_commit" : "54d01dba852fb2115d8e56a0c4b19cd8c999b861",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_foundation_models"
   },
   "package_config" : {
@@ -3577,6 +3577,21 @@ from scdataloader.utils import load_genes  # noqa: E402
 from scprint2 import scPRINT2  # noqa: E402
 from scprint2.tasks import Embedder  # noqa: E402
 
+# scanpy 1.11 (pinned by scPRINT-2's dependencies) calls .getnnz() on the neighbour
+# matrix, which scipy >= 1.16 sparse arrays no longer have. It only uses that code path
+# above a few thousand cells (approximate neighbours), so the 1,600-cell test passed but
+# 20,000-cell chunks failed. Give csr_array its getnnz back.
+if not hasattr(sp.csr_array, "getnnz"):
+    def _getnnz(self, axis=None):
+        if axis is None:
+            return self.nnz
+        csr = self.tocsr()
+        if axis == 1:
+            return np.diff(csr.indptr)
+        return np.bincount(csr.indices, minlength=csr.shape[1])
+
+    sp.csr_array.getnnz = _getnnz
+
 HF_REPO = "jkobject/scPRINT"
 HF_REVISION = "8e1ad1a1bc40c1fc2f4f1700fe27923eea9a2bed"
 CHECKPOINT = "small-v2.ckpt"  # the documented scPRINT-2 checkpoint
@@ -3663,6 +3678,10 @@ for start in range(0, adata.n_obs, par["chunk_size"]):
     )
     if model.expr_emb_style == "metacell":
         sc.pp.neighbors(chunk, use_rep="X_pca")
+        # the large-data path returns csr_array; give scPRINT-2 the csr_matrix it
+        # gets on small data, whose row indexing it was written for
+        for key in ("distances", "connectivities"):
+            chunk.obsp[key] = sp.csr_matrix(chunk.obsp[key])
     chunk, _ = embedder(model, chunk)
     if par["embedding"] == "all":
         chunk_emb = chunk.obsm["scprint_emb"]
