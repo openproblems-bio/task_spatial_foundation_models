@@ -1,0 +1,58 @@
+__merge__: ../../api/comp_method.yaml
+name: scgpt_zeroshot
+label: scGPT (zero-shot)
+summary: "Zero-shot cell embeddings from the scGPT foundation model."
+description: |
+  Extracts per-cell embeddings from scGPT's pre-trained transformer
+  without any fine-tuning.  The model tokenises each cell's gene-expression
+  profile, passes it through the pre-trained encoder, and returns the
+  [CLS]-token hidden state as a fixed-length embedding vector.
+
+  This component reads `dataset.anndata.zarr` (with gene names in
+  `.var["feature_name"]`), runs scGPT's `embed_data` helper, and writes
+  `embedding.anndata.zarr` with the embeddings in `.obsm["X_emb"]`.
+
+  Requires the scGPT whole-human pre-trained checkpoint
+  (`scGPT_human`), which is downloaded automatically on first run.
+info:
+  type: method
+  aggregations: [mean, max, gem, cell_type_mean_proportions, gloscope, mofa, abmil, mil_mean, pulsar]
+  pseudobulk: false
+
+arguments:
+  - name: "--model_dir"
+    type: string
+    default: ""
+    description: >
+      Path to a local scGPT checkpoint directory.  If empty, the
+      whole-human pre-trained model is downloaded from the scGPT
+      repository automatically.
+  - name: "--batch_size"
+    type: integer
+    default: 64
+    description: "Batch size for the forward pass."
+  - name: "--max_seq_len"
+    type: integer
+    default: 1200
+    description: >
+      Maximum number of genes (tokens) per cell.  Genes are ranked by
+      expression and truncated to this length.
+
+resources:
+  - type: python_script
+    path: script.py
+
+engines:
+  - type: docker
+    image: openproblems/base_pytorch:1
+    setup:
+      - type: python
+        pip:
+          - scgpt
+          - flash-attn --no-build-isolation
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [midtime, midmem, midcpu]
