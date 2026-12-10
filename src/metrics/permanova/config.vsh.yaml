@@ -4,22 +4,27 @@ name: permanova
 
 info:
   # see `run_benchmark`: which outputs and datasets it is run on. it runs on every dataset;
-  # without technical variables, it measures the plain R² of the outcomes
+  # without technical variables, it measures the plain R² of the label
   metrics:
     - name: permanova
-      label: PERMANOVA outcome variance
-      summary: "How much of the variance of the sample representations the outcomes explain, once the technical variables are accounted for, corrected for chance."
+      label: PERMANOVA label variance
+      summary: "How much of the variance of the sample representations the label explains, once the technical variables are accounted for, corrected for chance."
       description: |
         Variance partitioning of the sample representations (PERMANOVA on Euclidean
-        distances, after the preprocessing shared by all metrics): for the label and each
-        other outcome of the solution (`.uns["outcomes"]`, except survival), the share of
-        the variance that the outcome explains beyond the technical variables
+        distances, after the preprocessing shared by all metrics): the share of the
+        variance that the label explains beyond the technical variables
         (`.uns["technical_covariates"]`), as a share of the variance that the technical
         variables leave unexplained (partial R²). A technical effect therefore lowers the
-        score only where it overlaps with the outcome, not by its size: a representation
-        whose batches are shifted but in which the outcomes still account for a large part
-        of the remaining variance scores high. A binary, nominal or ordinal outcome is
-        modelled by its groups, a continuous one by a linear trend.
+        score only where it overlaps with the label, not by its size: a representation
+        whose batches are shifted but in which the label still accounts for a large part
+        of the remaining variance scores high. `true_label_embedding` scores 1;
+        `technical_variables` and `no_information` score 0.
+
+        The other outcomes of the solution (`.uns["outcomes"]`, except survival) are
+        partitioned the same way and reported as extra fields, with their mean in
+        `outcomes_mean`, but not scored: each outcome can only explain its own share of the
+        variance, so a mean over outcomes has no positive control. A binary, nominal or
+        ordinal outcome is modelled by its groups, a continuous one by a linear trend.
 
         The partial R² is rescaled so that 0 is its mean over shuffles of the outcome and 1
         is all of the remaining variance: (partial R² - null) / (1 - null). The shuffles
@@ -28,9 +33,9 @@ info:
         exchange values between donors with the same technical variables, so that neither
         similarity within donors nor the link between the outcome and the technical
         variables counts as signal. Samples without a value of an outcome are left out for
-        that outcome. The score is the mean over the outcomes; the marginal, unique, shared
-        and partial R² of each outcome, the R² of the technical variables and the
-        permutation p-value are extra fields.
+        that outcome. The marginal, unique, shared and partial R² of the label and each
+        outcome, the R² of the technical variables and the permutation p-value are extra
+        fields.
       references:
         bibtex:
           - |
