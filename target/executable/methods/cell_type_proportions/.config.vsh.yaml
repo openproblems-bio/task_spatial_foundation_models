@@ -226,7 +226,7 @@ build_info:
   output: "target/executable/methods/cell_type_proportions"
   executable: "target/executable/methods/cell_type_proportions/cell_type_proportions"
   viash_version: "0.9.7"
-  git_commit: "7a1abe58f083bc3930e40fc7fcd90142daac4743"
+  git_commit: "0467b12e3183350bf67ef8f0b0d5e7f5dae6912d"
   git_remote: "https://github.com/openproblems-bio/task_spatial_foundation_models"
 package_config:
   name: "task_spatial_foundation_models"

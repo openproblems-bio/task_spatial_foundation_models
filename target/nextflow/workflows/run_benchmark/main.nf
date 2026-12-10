@@ -3933,6 +3933,12 @@ meta = [
       "repository" : {
         "type" : "local"
       }
+    },
+    {
+      "name" : "metrics/permanova",
+      "repository" : {
+        "type" : "local"
+      }
     }
   ],
   "repositories" : [
@@ -3991,7 +3997,7 @@ meta = [
     "engine" : "native",
     "output" : "target/nextflow/workflows/run_benchmark",
     "viash_version" : "0.9.7",
-    "git_commit" : "7a1abe58f083bc3930e40fc7fcd90142daac4743",
+    "git_commit" : "0467b12e3183350bf67ef8f0b0d5e7f5dae6912d",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_foundation_models"
   },
   "package_config" : {
@@ -4124,6 +4130,7 @@ include { direction_coherence } from "${meta.resources_dir}/../../../nextflow/me
 include { direction_probe } from "${meta.resources_dir}/../../../nextflow/metrics/direction_probe/main.nf"
 include { split_half_rank_halves } from "${meta.resources_dir}/../../../nextflow/metrics/split_half_rank_halves/main.nf"
 include { invariance_cells_halves } from "${meta.resources_dir}/../../../nextflow/metrics/invariance_cells_halves/main.nf"
+include { permanova } from "${meta.resources_dir}/../../../nextflow/metrics/permanova/main.nf"
 
 // inner workflow
 // user-provided Nextflow code
@@ -4201,6 +4208,7 @@ metrics = [
   map_batch_excess_halves,
   knn_covariates_halves,
   replicate_rank_halves,
+  permanova,
   // on datasets of paired samples only
   direction_coherence,
   direction_probe,

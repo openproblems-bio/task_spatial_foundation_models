@@ -72,6 +72,7 @@ metrics = [
   map_batch_excess_halves,
   knn_covariates_halves,
   replicate_rank_halves,
+  permanova,
   // on datasets of paired samples only
   direction_coherence,
   direction_probe,
