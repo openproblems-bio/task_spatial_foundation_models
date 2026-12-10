@@ -356,30 +356,33 @@ test_resources:
 info:
   metrics:
   - name: "permanova"
-    label: "PERMANOVA outcome variance"
-    summary: "How much of the variance of the sample representations the outcomes\
-      \ explain, once the technical variables are accounted for, corrected for chance."
+    label: "PERMANOVA label variance"
+    summary: "How much of the variance of the sample representations the label explains,\
+      \ once the technical variables are accounted for, corrected for chance."
     description: "Variance partitioning of the sample representations (PERMANOVA on\
-      \ Euclidean\ndistances, after the preprocessing shared by all metrics): for\
-      \ the label and each\nother outcome of the solution (`.uns[\"outcomes\"]`, except\
-      \ survival), the share of\nthe variance that the outcome explains beyond the\
-      \ technical variables\n(`.uns[\"technical_covariates\"]`), as a share of the\
-      \ variance that the technical\nvariables leave unexplained (partial R²). A technical\
-      \ effect therefore lowers the\nscore only where it overlaps with the outcome,\
-      \ not by its size: a representation\nwhose batches are shifted but in which\
-      \ the outcomes still account for a large part\nof the remaining variance scores\
-      \ high. A binary, nominal or ordinal outcome is\nmodelled by its groups, a continuous\
-      \ one by a linear trend.\n\nThe partial R² is rescaled so that 0 is its mean\
-      \ over shuffles of the outcome and 1\nis all of the remaining variance: (partial\
-      \ R² - null) / (1 - null). The shuffles\nkeep the samples of a donor together\
-      \ (whole donors exchange their value; a donor\nwhose value changes between its\
-      \ samples exchanges one block per value) and only\nexchange values between donors\
-      \ with the same technical variables, so that neither\nsimilarity within donors\
-      \ nor the link between the outcome and the technical\nvariables counts as signal.\
-      \ Samples without a value of an outcome are left out for\nthat outcome. The\
-      \ score is the mean over the outcomes; the marginal, unique, shared\nand partial\
-      \ R² of each outcome, the R² of the technical variables and the\npermutation\
-      \ p-value are extra fields.\n"
+      \ Euclidean\ndistances, after the preprocessing shared by all metrics): the\
+      \ share of the\nvariance that the label explains beyond the technical variables\n\
+      (`.uns[\"technical_covariates\"]`), as a share of the variance that the technical\n\
+      variables leave unexplained (partial R²). A technical effect therefore lowers\
+      \ the\nscore only where it overlaps with the label, not by its size: a representation\n\
+      whose batches are shifted but in which the label still accounts for a large\
+      \ part\nof the remaining variance scores high. `true_label_embedding` scores\
+      \ 1;\n`technical_variables` and `no_information` score 0.\n\nThe other outcomes\
+      \ of the solution (`.uns[\"outcomes\"]`, except survival) are\npartitioned the\
+      \ same way and reported as extra fields, with their mean in\n`outcomes_mean`,\
+      \ but not scored: each outcome can only explain its own share of the\nvariance,\
+      \ so a mean over outcomes has no positive control. A binary, nominal or\nordinal\
+      \ outcome is modelled by its groups, a continuous one by a linear trend.\n\n\
+      The partial R² is rescaled so that 0 is its mean over shuffles of the outcome\
+      \ and 1\nis all of the remaining variance: (partial R² - null) / (1 - null).\
+      \ The shuffles\nkeep the samples of a donor together (whole donors exchange\
+      \ their value; a donor\nwhose value changes between its samples exchanges one\
+      \ block per value) and only\nexchange values between donors with the same technical\
+      \ variables, so that neither\nsimilarity within donors nor the link between\
+      \ the outcome and the technical\nvariables counts as signal. Samples without\
+      \ a value of an outcome are left out for\nthat outcome. The marginal, unique,\
+      \ shared and partial R² of the label and each\noutcome, the R² of the technical\
+      \ variables and the permutation p-value are extra\nfields.\n"
     references:
       bibtex:
       - "@article{anderson2001permanova,\n  title = {A new method for non-parametric\
@@ -467,7 +470,7 @@ build_info:
   output: "target/executable/metrics/permanova"
   executable: "target/executable/metrics/permanova/permanova"
   viash_version: "0.9.7"
-  git_commit: "0467b12e3183350bf67ef8f0b0d5e7f5dae6912d"
+  git_commit: "aa4b9319723e34f8623d4f3d8f2491949ec0d906"
   git_remote: "https://github.com/openproblems-bio/task_spatial_foundation_models"
 package_config:
   name: "task_spatial_foundation_models"

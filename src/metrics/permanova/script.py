@@ -68,8 +68,12 @@ for outcome, kind in outcomes.items():
   print(f"{outcome}: " + ", ".join(f"{k} {v:.3f}" if isinstance(v, float) else f"{k} {v}" for k, v in result.items()), flush=True)
 
 print(">> Write output", flush=True)
+# the score is the label's; the other outcomes are extra fields. a mean over outcomes would
+# have no positive control: each outcome can only explain its own share of the variance
 ev.write_score(
   par["output"], aggregated, meta["name"],
-  {"all": ev.mean_or_none([r["score"] for r in per_outcome.values()])},
-  per_outcome=per_outcome, technical=technical, preprocessing=log.extras(),
+  {"all": per_outcome["label"]["score"] if "label" in per_outcome else None},
+  per_outcome=per_outcome,
+  outcomes_mean=ev.mean_or_none([r["score"] for o, r in per_outcome.items() if o != "label"]),
+  technical=technical, preprocessing=log.extras(),
 )

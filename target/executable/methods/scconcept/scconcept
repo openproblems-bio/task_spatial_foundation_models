@@ -459,9 +459,9 @@ ENV OPENBLAS_NUM_THREADS=4
 ENV MKL_NUM_THREADS=4
 ENV NUMBA_NUM_THREADS=4
 LABEL org.opencontainers.image.description="Companion container for running component methods scconcept"
-LABEL org.opencontainers.image.created="2026-12-10T09:20:15Z"
+LABEL org.opencontainers.image.created="2026-12-10T09:46:01Z"
 LABEL org.opencontainers.image.source="https://github.com/theislab/scConcept"
-LABEL org.opencontainers.image.revision="0467b12e3183350bf67ef8f0b0d5e7f5dae6912d"
+LABEL org.opencontainers.image.revision="aa4b9319723e34f8623d4f3d8f2491949ec0d906"
 LABEL org.opencontainers.image.version="build_main"
 
 VIASHDOCKER

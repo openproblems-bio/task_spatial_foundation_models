@@ -3420,7 +3420,7 @@ meta = [
     "engine" : "docker",
     "output" : "target/nextflow/methods/transcriptformer",
     "viash_version" : "0.9.7",
-    "git_commit" : "0467b12e3183350bf67ef8f0b0d5e7f5dae6912d",
+    "git_commit" : "aa4b9319723e34f8623d4f3d8f2491949ec0d906",
     "git_remote" : "https://github.com/openproblems-bio/task_spatial_foundation_models"
   },
   "package_config" : {
