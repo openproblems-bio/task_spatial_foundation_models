@@ -25,6 +25,16 @@ info:
         label (recomputed for every shuffle), so that a change from normal to tumor shared by
         all labels does not count; and the fraction of donors whose two samples share the
         study and the assay. Not run on aggregations that learn from the labels.
+
+        Also an extra field for a single group, such as patients who recover (`shared`): the
+        mean cosine similarity of the changes of two different donors, whatever their label,
+        above 0 if the donors change in a common direction; and the same within each label
+        (`shared_per_label`). Its null flips the sign of each change at random (swapping the
+        reference and the target sample of a donor), `--n_permutations` times, so that its
+        mean is 0 without a common direction; the extra fields are the value, the null mean,
+        the z-score, the permutation p-value and the number of donors. A shared change
+        includes whatever differs between the reference and the target samples in general,
+        such as a different study or assay (see `fraction_same_study_and_assay`).
       references:
         bibtex:
           - |
