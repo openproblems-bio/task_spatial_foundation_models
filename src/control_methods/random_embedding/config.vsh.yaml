@@ -1,0 +1,45 @@
+__merge__: ../../api/comp_control_method.yaml
+
+name: random_embedding
+label: Random embedding
+summary: "A random embedding: each cell gets an independent random vector, as a negative control with non-zero variance."
+description: |
+  Each cell is assigned an independent random vector drawn from a standard normal
+  distribution. Unlike `no_information`, whose constant zeros have no variance and
+  are collapsed to a single point by the preprocessing, this control has full variance
+  and exercises every step of the aggregation and metric pipelines, while carrying no
+  information about the sample, the label, or any clinical variable.
+
+  It should score at chance level (around 0.5 for the ranked metrics, around 0 for the
+  chance-corrected ones), and any systematic departure from that indicates a bias in the
+  metric or in the preprocessing.
+
+info:
+  type: control_method
+  # only aggregated by the mean, like the other controls
+  aggregations: [mean]
+  pseudobulk: false
+
+arguments:
+  - name: "--n_dims"
+    type: integer
+    default: 50
+    description: The number of dimensions of the random embedding.
+  - name: "--seed"
+    type: integer
+    default: 0
+    description: A seed for the random number generator, so the embedding is reproducible.
+
+resources:
+  - type: python_script
+    path: script.py
+
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [lowtime, lowmem, lowcpu]
