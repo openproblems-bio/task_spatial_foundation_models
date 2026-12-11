@@ -74,6 +74,45 @@ for name, centered in (("raw", False), ("centered", True)):
     "p_value": float((1 + (null >= observed).sum()) / (1 + len(null))) if scored else None,
   }
   print(f"{name}: {results[name]}", flush=True)
+
+
+def shared(similarity):
+  """The mean cosine similarity of the changes of two different donors: above 0 if the donors
+  change in a common direction, whatever their label. None with fewer than 2 donors."""
+  n = len(similarity)
+  if n < 2:
+    return None
+  return float((similarity.sum() - np.trace(similarity)) / (n * (n - 1)))
+
+
+def shared_test(vectors, rng):
+  """The shared direction of the changes, with a null from random sign flips of each change
+  (swapping the reference and the target sample of a donor): without a common direction, a
+  change is as likely as its opposite, and the null mean is 0."""
+  similarity = cosines(vectors)
+  observed = shared(similarity)
+  if observed is None:
+    return {"value": None, "null_mean": None, "z_score": None, "p_value": None, "n_donors": len(vectors)}
+  n = len(similarity)
+  signs = rng.choice([-1.0, 1.0], size=(par["n_permutations"], n))
+  # the mean off-diagonal similarity after flipping: (sᵀ S s - trace S) / (n (n - 1))
+  null = (np.einsum("pi,ij,pj->p", signs, similarity, signs) - np.trace(similarity)) / (n * (n - 1))
+  return {
+    "value": observed,
+    "null_mean": float(null.mean()),
+    "z_score": float((observed - null.mean()) / null.std()) if null.std() > 0 else None,
+    "p_value": float((1 + (null >= observed).sum()) / (1 + len(null))),
+    "n_donors": n,
+  }
+
+
+# drawn after the label shuffles, so that those (and the scores above) do not change
+shared_all = shared_test(delta, rng)
+shared_per_label = {c: shared_test(delta[y == c], rng) for c in np.unique(y)}
+print(f"shared direction, all donors: {shared_all}", flush=True)
+for c, r in shared_per_label.items():
+  print(f"shared direction, {c}: {r}", flush=True)
+
 study = ev.studies(solution)
 assay = solution.obs["assay"].astype(str).to_numpy() if "assay" in solution.obs else np.repeat("", solution.n_obs)
 batch = solution.obs["batch"].astype(str).to_numpy() if "batch" in solution.obs else assay
@@ -84,5 +123,6 @@ ev.write_score(
   par["output"], aggregated, meta["name"], {"all": results["raw"]["value"]},
   **{key: value for key, value in results["raw"].items() if key != "value"},
   centered=results["centered"],
+  shared=shared_all, shared_per_label=shared_per_label,
   n_pairs=len(y), fraction_same_study_and_assay=float(shared.mean()), preprocessing=log.extras(),
 )
